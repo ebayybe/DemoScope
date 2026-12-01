@@ -33,7 +33,7 @@
 // @supportURL   https://github.com/ebayybe/DemoScope/issues
 // @updateURL    https://raw.githubusercontent.com/ebayybe/DemoScope/main/DemoScope.user.js
 // @downloadURL  https://raw.githubusercontent.com/ebayybe/DemoScope/main/DemoScope.user.js
-// @version      1.2.0
+// @version      1.3.0
 // @description  DemoScope: 29-language CS2 VACNet review toolkit with verdict presets, invite page enhancements, sound settings and local history
 // @description:bg Инструменти за преглед на CS2 VACNet на 29 езика: бързи присъди, клавишни комбинации, локална история, звукови настройки и подобрена страница за покани.
 // @description:zh-CN 支持 29 种语言的 CS2 VACNet 审查工具：判定预设、快捷键、本地历史记录、音效设置及邀请页面增强。
@@ -68,7 +68,9 @@
 // @license      GPL-3.0-only
 // @match        https://www.counter-strike.net/vacnet
 // @match        https://www.counter-strike.net/vacnet/*
-// @exclude      https://www.counter-strike.net/vacnet/join*
+// @match        https://www.counter-strike.net/vacnet/join*
+// @match        https://www.counter-strike.net/vacnet/acceptinvite*
+// @match        https://www.counter-strike.net/vacnet/intro*
 // @grant        GM_addStyle
 // @grant        unsafeWindow
 // @grant        GM_info
@@ -94,6 +96,228 @@
   const LANGUAGE_STORAGE_KEY = "demoscopeLanguage";
   const LANGUAGE_AUTO_STORAGE_KEY = "demoscopeLanguageAuto";
   const VACNET_LOGO_DATA_URI = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEzIiBoZWlnaHQ9IjI3IiB2aWV3Qm94PSIwIDAgMjEzIDI3IiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNMTIuMjQ0NCAxOC41TDguMjI0NDEgNS4xOEgxMS4xMDQ0TDEzLjY4NDQgMTQuMjRMMTYuMjY0NCA1LjE4SDE5LjE0NDRMMTUuMTI0NCAxOC41SDEyLjI0NDRaTTI4LjMwNjMgMTguNUwzMi44MDYzIDUuMThIMzUuMDI2M0wzOS41MjYzIDE4LjVIMzcuMTA2M0wzNi4xNDYzIDE1LjZIMzEuNjQ2M0wzMC43MjYzIDE4LjVIMjguMzA2M1pNMzIuMzY2MyAxMy40NkgzNS40NDYzTDMzLjkwNjMgOC4zOEwzMi4zNjYzIDEzLjQ2Wk00My4zNjIyIDE4LjVDNDIuMTQyMiAxOC41IDQxLjE4MjIgMTcuNTIgNDEuMTgyMiAxNi4zVjcuMzhDNDEuMTgyMiA2LjE2IDQyLjE0MjIgNS4xOCA0My4zNjIyIDUuMThINDcuODYyMkM0OS4wODIyIDUuMTggNTAuMDYyMiA2LjE2IDUwLjA2MjIgNy4zOFY5LjY4SDQ3LjY2MjJWNy45QzQ3LjY2MjIgNy42IDQ3LjQyMjIgNy4zOCA0Ny4xMjIyIDcuMzhINDQuMTIyMkM0My44MjIyIDcuMzggNDMuNTgyMiA3LjYgNDMuNTgyMiA3LjlWMTUuNzhDNDMuNTgyMiAxNi4wOCA0My44MjIyIDE2LjMgNDQuMTIyMiAxNi4zSDQ3LjEyMjJDNDcuNDIyMiAxNi4zIDQ3LjY2MjIgMTYuMDggNDcuNjYyMiAxNS43OFYxMy44OEg1MC4wNjIyVjE2LjNDNTAuMDYyMiAxNy41MiA0OS4wODIyIDE4LjUgNDcuODYyMiAxOC41SDQzLjM2MjJaTTUyLjg2NDMgMTguNVY1LjE4SDU1LjE4NDNMNjAuMjI0MyAxMy44NFY1LjE4SDYyLjU0NDNWMTguNUg2MC4yMjQzTDU1LjE4NDMgOS44OFYxOC41SDUyLjg2NDNaTTY3LjMyIDE4LjVDNjYuMTYgMTguNSA2NS4yNCAxNy41NiA2NS4yNCAxNi40VjExLjEyQzY1LjI0IDkuOTYgNjYuMTYgOS4wMiA2Ny4zMiA5LjAySDcwLjc4QzcxLjk0IDkuMDIgNzIuODYgOS45NiA3Mi44NiAxMS4xMlYxNC40SDY3LjU0VjE1Ljk2QzY3LjU0IDE2LjI2IDY3Ljc4IDE2LjQ4IDY4LjA4IDE2LjQ4SDcwLjA4QzcwLjM4IDE2LjQ4IDcwLjYyIDE2LjI2IDcwLjYyIDE1Ljk2VjE1LjUySDcyLjg0VjE2LjQ0QzcyLjg0IDE3LjYgNzEuOTQgMTguNSA3MC43NiAxOC41SDY3LjMyWk02Ny41NCAxMi41SDcwLjY0VjExLjU0QzcwLjY0IDExLjI0IDcwLjQgMTEuMDIgNzAuMSAxMS4wMkg2OC4wOEM2Ny43OCAxMS4wMiA2Ny41NCAxMS4yNCA2Ny41NCAxMS41NFYxMi41Wk03Ny43ODE5IDE4LjVDNzYuNjIxOSAxOC41IDc1LjcwMTkgMTcuNTYgNzUuNzAxOSAxNi40VjExLjAySDc0LjI2MTlWOS4wMkg3NS43MDE5VjYuNkg3OC4wMDE5VjkuMDJIODAuMTQxOVYxMS4wMkg3OC4wMDE5VjE1Ljk4Qzc4LjAwMTkgMTYuMjggNzguMjQxOSAxNi41IDc4LjU0MTkgMTYuNUg4MC4xNDE5VjE4LjVINzcuNzgxOVpNODYuNTk0NyAxOC41VjUuMThIODguOTk0N1YxNi4zSDk0LjQzNDdWMTguNUg4Ni41OTQ3Wk05OC40NTM4IDE4LjdDOTcuMDkzOCAxOC43IDk2LjMzMzggMTcuNzYgOTYuMzMzOCAxNi42VjE1Qzk2LjMzMzggMTMuODQgOTcuMDkzOCAxMi45IDk4LjQ1MzggMTIuOUM5OS40MzM4IDEyLjkgMTAwLjkxNCAxMy4wOCAxMDEuNzE0IDEzLjMyVjExLjU2QzEwMS43MTQgMTEuMjYgMTAxLjQ3NCAxMS4wNCAxMDEuMTc0IDExLjA0SDk5LjM5MzhDOTkuMDkzOCAxMS4wNCA5OC44NTM4IDExLjI2IDk4Ljg1MzggMTEuNTZWMTEuODhIOTYuNjMzOFYxMS4wOEM5Ni42MzM4IDkuOTIgOTcuNTMzOCA5LjAyIDk4LjcxMzggOS4wMkgxMDEuOTM0QzEwMy4wOTQgOS4wMiAxMDQuMDE0IDkuOTYgMTA0LjAxNCAxMS4xMlYxOC41SDEwMS43MTRWMTguMDRDMTAwLjczNCAxOC4zOCA5OS40MzM4IDE4LjcgOTguNDUzOCAxOC43Wk05OC41NzM4IDE2LjJDOTguNTczOCAxNi41IDk4Ljc3MzggMTYuNzIgOTkuMTEzOCAxNi43MkM5OS41OTM4IDE2LjcyIDEwMC42MTQgMTYuNDggMTAxLjE3NCAxNi4zQzEwMS41MzQgMTYuMTggMTAxLjcxNCAxNi4wNiAxMDEuNzE0IDE1LjgyVjE1LjQyQzEwMS43MTQgMTUuMTggMTAxLjU1NCAxNS4wNiAxMDEuMTc0IDE0Ljk4QzEwMC42NTQgMTQuODggOTkuNTkzOCAxNC44IDk5LjExMzggMTQuOEM5OC43NzM4IDE0LjggOTguNTczOCAxNS4wMiA5OC41NzM4IDE1LjMyVjE2LjJaTTExMi4zOSAxOC43QzExMS40MSAxOC43IDEwOS45MyAxOC4yIDEwOS4wMSAxNy44NlYxOC41SDEwNi43MVY1LjE4SDEwOS4wMVY5LjY2QzEwOS45MyA5LjMyIDExMS40MSA4LjgyIDExMi4zOSA4LjgyQzExMy43NSA4LjgyIDExNC41MSA5Ljc2IDExNC41MSAxMC45MlYxNi42QzExNC41MSAxNy43NiAxMTMuNzUgMTguNyAxMTIuMzkgMTguN1pNMTA5LjAxIDE1LjI2QzEwOS4wMSAxNS41NiAxMDkuMTcgMTUuNzggMTA5LjU1IDE1LjkyQzExMC4wMSAxNi4xIDExMS4xNyAxNi41MiAxMTEuNjcgMTYuNTJDMTEyLjAxIDE2LjUyIDExMi4yMSAxNi4zIDExMi4yMSAxNlYxMS41MkMxMTIuMjEgMTEuMjIgMTEyLjAxIDExIDExMS42NyAxMUMxMTEuMTcgMTEgMTEwLjAxIDExLjQyIDEwOS41NSAxMS42QzEwOS4xNyAxMS43NCAxMDkuMDEgMTEuOTYgMTA5LjAxIDEyLjI2VjE1LjI2Wk0xMTguOTggMTguNUMxMTcuODIgMTguNSAxMTYuOSAxNy41NiAxMTYuOSAxNi40VjExLjEyQzExNi45IDkuOTYgMTE3LjgyIDkuMDIgMTE4Ljk4IDkuMDJIMTIyLjQ0QzEyMy42IDkuMDIgMTI0LjUyIDkuOTYgMTI0LjUyIDExLjEyVjE0LjRIMTE5LjJWMTUuOTZDMTE5LjIgMTYuMjYgMTE5LjQ0IDE2LjQ4IDExOS43NCAxNi40OEgxMjEuNzRDMTIyLjA0IDE2LjQ4IDEyMi4yOCAxNi4yNiAxMjIuMjggMTUuOTZWMTUuNTJIMTI0LjVWMTYuNDRDMTI0LjUgMTcuNiAxMjMuNiAxOC41IDEyMi40MiAxOC41SDExOC45OFpNMTE5LjIgMTIuNUgxMjIuM1YxMS41NEMxMjIuMyAxMS4yNCAxMjIuMDYgMTEuMDIgMTIxLjc2IDExLjAySDExOS43NEMxMTkuNDQgMTEuMDIgMTE5LjIgMTEuMjQgMTE5LjIgMTEuNTRWMTIuNVpNMTI3LjAyMiAxOC41VjUuMThIMTI5LjMyMlYxOC41SDEyNy4wMjJaTTEzMi4xMiAxOC41VjkuMDJIMTM0LjQyVjE4LjVIMTMyLjEyWk0xMzIuMTIgNy42VjUuMDRIMTM0LjQyVjcuNkgxMzIuMTJaTTEzNy4yMTcgMTguNVY5LjAySDEzOS40MTdWOS43NEMxNDAuMjk3IDkuMzggMTQxLjkxNyA4LjgyIDE0Mi44OTcgOC44MkMxNDQuMjU3IDguODIgMTQ1LjAxNyA5Ljc2IDE0NS4wMTcgMTAuOTJWMTguNUgxNDIuNzE3VjExLjZDMTQyLjcxNyAxMS4zIDE0Mi41MTcgMTEuMDggMTQyLjE3NyAxMS4wOEMxNDEuNjc3IDExLjA4IDE0MC41MTcgMTEuNTIgMTQwLjA1NyAxMS42OEMxMzkuNjc3IDExLjgyIDEzOS41MTcgMTIuMTQgMTM5LjUxNyAxMi40OFYxOC41SDEzNy4yMTdaTTE0OC40NDUgMjIuM1YyMC4zNEgxNTIuNDg1QzE1Mi43ODUgMjAuMzQgMTUzLjAyNSAyMC4xMiAxNTMuMDI1IDE5LjgyVjE3LjRDMTUyLjEwNSAxNy43NCAxNTAuNjI1IDE4LjI0IDE0OS42NDUgMTguMjRDMTQ4LjI4NSAxOC4yNCAxNDcuNTI1IDE3LjMgMTQ3LjUyNSAxNi4xNFYxMC45MkMxNDcuNTI1IDkuNzYgMTQ4LjI4NSA4LjgyIDE0OS42NDUgOC44MkMxNTAuNjI1IDguODIgMTUyLjEwNSA5LjMyIDE1My4wMjUgOS42NlY5LjAySDE1NS4zMjVWMjAuMkMxNTUuMzI1IDIxLjM2IDE1NC40MDUgMjIuMyAxNTMuMjQ1IDIyLjNIMTQ4LjQ0NVpNMTQ5LjgyNSAxNS41NEMxNDkuODI1IDE1Ljg0IDE1MC4wMjUgMTYuMDYgMTUwLjM2NSAxNi4wNkMxNTAuODY1IDE2LjA2IDE1Mi4wMjUgMTUuNjQgMTUyLjQ4NSAxNS40NkMxNTIuODY1IDE1LjMyIDE1My4wMjUgMTUuMSAxNTMuMDI1IDE0LjhWMTIuMjZDMTUzLjAyNSAxMS45NiAxNTIuODY1IDExLjc0IDE1Mi40ODUgMTEuNkMxNTIuMDI1IDExLjQyIDE1MC44NjUgMTEgMTUwLjM2NSAxMUMxNTAuMDI1IDExIDE0OS44MjUgMTEuMjIgMTQ5LjgyNSAxMS41MlYxNS41NFpNMTYyLjQxNSAxOC41VjUuMThIMTY5LjE5NUMxNzAuNDE1IDUuMTggMTcxLjM5NSA2LjE2IDE3MS4zOTUgNy4zOFYxMS4xNkMxNzEuMzk1IDEyLjM4IDE3MC40MTUgMTMuMzYgMTY5LjE5NSAxMy4zNkgxNjQuODE1VjE4LjVIMTYyLjQxNVpNMTY0LjgxNSAxMS4xNkgxNjguNDU1QzE2OC43NTUgMTEuMTYgMTY4Ljk5NSAxMC45NCAxNjguOTk1IDEwLjY0VjcuOUMxNjguOTk1IDcuNiAxNjguNzU1IDcuMzggMTY4LjQ1NSA3LjM4SDE2NC44MTVWMTEuMTZaTTE3NS4yNjkgMTguNUMxNzQuMTA5IDE4LjUgMTczLjE4OSAxNy41NiAxNzMuMTg5IDE2LjRWMTEuMTJDMTczLjE4OSA5Ljk2IDE3NC4xMDkgOS4wMiAxNzUuMjY5IDkuMDJIMTc5LjA2OUMxODAuMjQ5IDkuMDIgMTgxLjE4OSA5Ljk2IDE4MS4xODkgMTEuMTJWMTYuNEMxODEuMTg5IDE3LjU2IDE4MC4yNDkgMTguNSAxNzkuMDY5IDE4LjVIMTc1LjI2OVpNMTc1LjQ4OSAxNS44OEMxNzUuNDg5IDE2LjE4IDE3NS43MjkgMTYuNCAxNzYuMDI5IDE2LjRIMTc4LjM0OUMxNzguNjQ5IDE2LjQgMTc4Ljg4OSAxNi4xOCAxNzguODg5IDE1Ljg4VjExLjY0QzE3OC44ODkgMTEuMzQgMTc4LjY0OSAxMS4xMiAxNzguMzQ5IDExLjEySDE3Ni4wMjlDMTc1LjcyOSAxMS4xMiAxNzUuNDg5IDExLjM0IDE3NS40ODkgMTEuNjRWMTUuODhaTTE4My43OCAxOC41VjkuMDJIMTg2LjA4VjEwLjA2QzE4Ni45NiA5LjY0IDE4Ny44MiA5LjIgMTg4LjgyIDguODJMMTg4Ljk2IDExLjA4QzE4OC4xNiAxMS40IDE4Ny4zIDExLjggMTg2LjYyIDEyLjE2QzE4Ni4yNCAxMi4zNiAxODYuMDggMTIuNjIgMTg2LjA4IDEyLjk2VjE4LjVIMTgzLjc4Wk0xOTMuNDY2IDE4LjVDMTkyLjMwNiAxOC41IDE5MS4zODYgMTcuNTYgMTkxLjM4NiAxNi40VjExLjAySDE4OS45NDZWOS4wMkgxOTEuMzg2VjYuNkgxOTMuNjg2VjkuMDJIMTk1LjgyNlYxMS4wMkgxOTMuNjg2VjE1Ljk4QzE5My42ODYgMTYuMjggMTkzLjkyNiAxNi41IDE5NC4yMjYgMTYuNUgxOTUuODI2VjE4LjVIMTkzLjQ2NlpNMTk5LjgwMSAxOC43QzE5OC40NDEgMTguNyAxOTcuNjgxIDE3Ljc2IDE5Ny42ODEgMTYuNlYxNUMxOTcuNjgxIDEzLjg0IDE5OC40NDEgMTIuOSAxOTkuODAxIDEyLjlDMjAwLjc4MSAxMi45IDIwMi4yNjEgMTMuMDggMjAzLjA2MSAxMy4zMlYxMS41NkMyMDMuMDYxIDExLjI2IDIwMi44MjEgMTEuMDQgMjAyLjUyMSAxMS4wNEgyMDAuNzQxQzIwMC40NDEgMTEuMDQgMjAwLjIwMSAxMS4yNiAyMDAuMjAxIDExLjU2VjExLjg4SDE5Ny45ODFWMTEuMDhDMTk3Ljk4MSA5LjkyIDE5OC44ODEgOS4wMiAyMDAuMDYxIDkuMDJIMjAzLjI4MUMyMDQuNDQxIDkuMDIgMjA1LjM2MSA5Ljk2IDIwNS4zNjEgMTEuMTJWMTguNUgyMDMuMDYxVjE4LjA0QzIwMi4wODEgMTguMzggMjAwLjc4MSAxOC43IDE5OS44MDEgMTguN1pNMTk5LjkyMSAxNi4yQzE5OS45MjEgMTYuNSAyMDAuMTIxIDE2LjcyIDIwMC40NjEgMTYuNzJDMjAwLjk0MSAxNi43MiAyMDEuOTYxIDE2LjQ4IDIwMi41MjEgMTYuM0MyMDIuODgxIDE2LjE4IDIwMy4wNjEgMTYuMDYgMjAzLjA2MSAxNS44MlYxNS40MkMyMDMuMDYxIDE1LjE4IDIwMi45MDEgMTUuMDYgMjAyLjUyMSAxNC45OEMyMDIuMDAxIDE0Ljg4IDIwMC45NDEgMTQuOCAyMDAuNDYxIDE0LjhDMjAwLjEyMSAxNC44IDE5OS45MjEgMTUuMDIgMTk5LjkyMSAxNS4zMlYxNi4yWk0yMDguMDU3IDE4LjVWNS4xOEgyMTAuMzU3VjE4LjVIMjA4LjA1N1oiIGZpbGw9InVybCgjcGFpbnQwX2xpbmVhcl83NF83NDQpIi8+CjxwYXRoIGQ9Ik0xLjg2MDkzIDguNTYyNzJMMS4yNDA3MiAzLjYwMTE1QzMuNzIxNTYgMy42MDEwNSA4LjA2MzAyIDAuNSAxMy42NDQ5IDAuNUMxOC44MDA0IDAuNSAyMy41NjgzIDMuNjAxMDUgMjYuMDQ5MSAzLjYwMTE1QzI1LjYzNTYgNS44NzUyNSAyNS40Mjg5IDExLjY2MzggMjEuNzA3NiAxNy4yNDU3TTE4LjYwNjYgMjIuMjA3M0MxOC42MDY2IDIyLjIwNzMgMTcuOTg2NCAyMy40NDc3IDEzLjY0NDkgMjUuOTI4NkMxMS4zNzA4IDI0LjQ4MTQgNi44MjI2IDIyLjIwNzQgMy43MjE1NiAxNC4xNDQ3IiBzdHJva2U9IiM1RkE4RDkiLz4KPGNpcmNsZSBjeD0iMi40ODA4NCIgY3k9IjEwLjQyMzUiIHI9IjEuOTgwODQiIGZpbGw9InVybCgjcGFpbnQxX2xpbmVhcl83NF83NDQpIiBzdHJva2U9IiM1RkE4RDkiLz4KPGNpcmNsZSBjeD0iMjEuMDg3MyIgY3k9IjE5LjEwNjMiIHI9IjEuOTgwODQiIGZpbGw9InVybCgjcGFpbnQyX2xpbmVhcl83NF83NDQpIiBzdHJva2U9IiM1RkE4RDkiLz4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0icGFpbnQwX2xpbmVhcl83NF83NDQiIHgxPSI2OS4yMjQ0IiB5MT0iLTkiIHgyPSIxNDIuNzIzIiB5Mj0iNjkuMjg4OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjNERDOEVCIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzkyNzZDQSIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50MV9saW5lYXJfNzRfNzQ0IiB4MT0iMi40ODA4NCIgeTE9IjcuOTQyNjMiIHgyPSIyLjQ4MDg0IiB5Mj0iMTIuOTA0MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjNERDOEVCIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzc1NTVCNSIvPgo8L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9InBhaW50Ml9saW5lYXJfNzRfNzQ0IiB4MT0iMjEuMDg3MyIgeTE9IjE2LjYyNTUiIHgyPSIyMS4wODczIiB5Mj0iMjEuNTg3MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgo8c3RvcCBzdG9wLWNvbG9yPSIjNERDOEVCIi8+CjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzc1NTVCNSIvPgo8L2xpbmVhckdyYWRpZW50Pgo8L2RlZnM+Cjwvc3ZnPgo=";
+
+  // ---------------------------------------------------------------------
+  // Startup shield (anti-FOUC)
+  //
+  // The script runs at document-start, but the real interface is built on
+  // DOMContentLoaded. Between Valve's first paint and that moment the original
+  // page used to be visible. The shield closes that gap: it is installed
+  // synchronously, right here, before any other work, and it only uses what
+  // exists at document-start (no <body>, no DOM queries, no storage, no
+  // asynchronous work).
+  //
+  //   1. document-start      html.ds-boot hides <body> (opacity, so layout, focus
+  //                          and Valve's own scripts keep working) and a small
+  //                          DemoScope loading screen covers the page.
+  //   2. DOMContentLoaded    init() builds the interface behind the shield.
+  //   3. interface ready     release("ready") fades the shield out. This does
+  //                          not wait for the video player.
+  //   4. completion          the shield element and its stylesheet are removed.
+  //
+  // Fail-safes: every exit path of init() releases the shield (a crash first
+  // restores Valve's own page), a hard timeout releases it no matter what, and
+  // it is never installed on pages DemoScope leaves alone.
+  // ---------------------------------------------------------------------
+  const BOOT = (() => {
+    const ROOT_CLASS = "ds-boot";
+    const OUT_CLASS = "ds-boot-out";
+    const STYLE_ID = "ds-boot-style";
+    const SHIELD_ID = "ds-boot";
+    const MAX_VISIBLE_MS = 6000; // never keep the page covered longer than this
+    const FADE_MS = 160;
+    const CSS = `
+      html.${ROOT_CLASS} { background: #07090d !important; }
+      html.${ROOT_CLASS} > body { opacity: 0 !important; }
+      #${SHIELD_ID} {
+        position: fixed; inset: 0; z-index: 2147483645;
+        display: flex; align-items: center; justify-content: center;
+        box-sizing: border-box; padding: 24px;
+        background:
+          radial-gradient(circle at 82% -24%, rgba(242, 163, 58, 0.16), transparent 42%),
+          radial-gradient(circle at -12% 105%, rgba(86, 184, 255, 0.08), transparent 38%),
+          #07090d;
+        color: #f4f7fb;
+        font: 500 0.9375rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        opacity: 1; transition: opacity ${FADE_MS}ms ease-out;
+        pointer-events: none; user-select: none; -webkit-user-select: none;
+      }
+      #${SHIELD_ID}.${OUT_CLASS} { opacity: 0; }
+      #${SHIELD_ID} .ds-boot-content {
+        display: flex; flex-direction: column; align-items: center; gap: 14px;
+        max-width: 100%; text-align: center;
+        animation: ds-boot-in 240ms ease-out 120ms both;
+      }
+      #${SHIELD_ID} .ds-boot-mark { position: relative; width: clamp(38px, 10vw, 48px); aspect-ratio: 1; }
+      #${SHIELD_ID} .ds-boot-ring {
+        position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%;
+        border: 3px solid rgba(154, 189, 174, 0.18); border-top-color: #f2a33a;
+        animation: ds-boot-spin 750ms linear infinite;
+      }
+      #${SHIELD_ID} .ds-boot-dot {
+        position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+        border-radius: 50%; background: #f2a33a; box-shadow: 0 0 14px rgba(242, 163, 58, 0.55);
+      }
+      #${SHIELD_ID} .ds-boot-name {
+        margin: 0; color: #f2a33a; font-size: 0.72rem; font-weight: 800;
+        letter-spacing: 0.22em; text-transform: uppercase;
+      }
+      #${SHIELD_ID} .ds-boot-label { margin: 0; min-height: 1.35em; color: #a7b2c1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+      @keyframes ds-boot-spin { to { transform: rotate(360deg); } }
+      @keyframes ds-boot-in { from { opacity: 0; } to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        #${SHIELD_ID} { transition: none; }
+        #${SHIELD_ID} .ds-boot-content, #${SHIELD_ID} .ds-boot-ring { animation: none; }
+      }
+    `;
+
+    // Pages DemoScope actually customizes (same routes init() handles). Anything
+    // else under /vacnet/ keeps Valve's page untouched, so it gets no shield.
+    const customized = IS_REVIEW_PAGE
+      || /^\/vacnet(?:\/intro)?\/?$/.test(location.pathname)
+      || /\/vacnet\/createinvite\/?$/.test(location.pathname)
+      || /^\/vacnet\/join\/?$/.test(location.pathname)
+      || /^\/vacnet\/acceptinvite\/?$/.test(location.pathname);
+
+    let state = "idle"; // idle -> active -> leaving -> done
+    let holding = false; // a redirect is in flight: stay covered instead of showing Valve's page
+    let shield = null;
+    let styleEl = null;
+    let timer = 0;
+    let pendingLabel = "";
+
+    function whenRoot(callback) {
+      if (document.documentElement) { callback(document.documentElement); return; }
+      // Extremely early injection: wait (once) for the <html> element.
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        observer.disconnect();
+        callback(document.documentElement);
+      });
+      observer.observe(document, { childList: true });
+    }
+
+    function buildStyle() {
+      const el = document.createElement("style");
+      el.id = STYLE_ID;
+      el.textContent = CSS;
+      return el;
+    }
+
+    function buildShield() {
+      const make = (tag, className) => {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        return el;
+      };
+      const root = make("div");
+      root.id = SHIELD_ID;
+      root.setAttribute("role", "status");
+      root.setAttribute("aria-live", "polite");
+      const content = make("div", "ds-boot-content");
+      const mark = make("div", "ds-boot-mark");
+      mark.setAttribute("aria-hidden", "true");
+      mark.append(make("i", "ds-boot-ring"), make("i", "ds-boot-dot"));
+      const name = make("p", "ds-boot-name");
+      name.textContent = "DemoScope";
+      const label = make("p", "ds-boot-label");
+      label.textContent = pendingLabel;
+      content.append(mark, name, label);
+      root.append(content);
+      return root;
+    }
+
+    function cleanup() {
+      if (state === "done") return;
+      state = "done";
+      clearTimeout(timer);
+      if (shield) shield.remove();
+      if (styleEl) styleEl.remove();
+      shield = null;
+      styleEl = null;
+    }
+
+    function abort(root) {
+      // Could not install the shield (e.g. inline styles blocked): behave as if
+      // it never existed so the page is never left hidden.
+      if (root) root.classList.remove(ROOT_CLASS);
+      cleanup();
+    }
+
+    function install(root) {
+      if (state !== "active") return;
+      try {
+        styleEl = buildStyle();
+        (document.head || root).appendChild(styleEl);
+        shield = buildShield();
+        root.classList.add(ROOT_CLASS);
+        root.appendChild(shield);
+        if (getComputedStyle(shield).position !== "fixed") {
+          // Page CSP refused our <style>: retry through the manager's own helper.
+          if (typeof GM_addStyle === "function") {
+            try { GM_addStyle(CSS); } catch { /* checked below */ }
+          }
+          if (getComputedStyle(shield).position !== "fixed") abort(root);
+        }
+      } catch (error) {
+        abort(root);
+        console.warn(LOG_PREFIX, "startup shield unavailable:", error);
+      }
+    }
+
+    function start() {
+      if (state !== "idle" || !customized) return;
+      state = "active";
+      timer = window.setTimeout(() => release("timeout"), MAX_VISIBLE_MS);
+      whenRoot(install);
+    }
+
+    function setLabel(text) {
+      pendingLabel = String(text || "");
+      const label = shield && shield.querySelector(".ds-boot-label");
+      if (label) label.textContent = pendingLabel;
+    }
+
+    // Call right before navigating away from a page that is about to be
+    // replaced, so Valve's page is not revealed while the redirect is pending.
+    function holdForNavigation() {
+      if (state === "active") holding = true;
+    }
+
+    function release(reason) {
+      if (state !== "active") return;
+      if (holding && reason !== "timeout") return;
+      state = "leaving";
+      clearTimeout(timer);
+      try { recordEvent("startup shield released", `${reason} at ${Math.round(performance.now())} ms`); } catch { /* diagnostics are optional */ }
+      const root = document.documentElement;
+      if (root) root.classList.remove(ROOT_CLASS); // page becomes visible, still covered by the shield
+      if (!shield) { cleanup(); return; }
+      shield.classList.add(OUT_CLASS);              // ...and the shield fades away
+      shield.addEventListener("transitionend", cleanup, { once: true });
+      window.setTimeout(cleanup, FADE_MS + 200);     // reduced motion / no transition event
+    }
+
+    // Valve's pages carry no <meta name="viewport">, so a phone lays them out at about 980 px
+    // and shrinks the result: no width-based rule can ever apply there. Declare the device
+    // width on the pages DemoScope restyles. Zoom stays available (accessibility), and
+    // viewport-fit=cover lets the safe-area rules handle notches and rounded corners.
+    function ensureViewport() {
+      if (!customized) return;
+      whenRoot((root) => {
+        if (document.getElementById("ds-viewport")) return;
+        const meta = document.createElement("meta");
+        meta.id = "ds-viewport";
+        meta.name = "viewport";
+        meta.content = "width=device-width, initial-scale=1, viewport-fit=cover";
+        (document.head || root).appendChild(meta);
+      });
+    }
+
+    return { start, setLabel, holdForNavigation, release, ensureViewport, customized };
+  })();
+  BOOT.start();
+  BOOT.ensureViewport();
 
   // Steam's 29 store languages. Prefer Steam's explicit ?l= setting, then
   // the page/browser locale. The badge uses the language's own display name.
@@ -186,6 +410,7 @@
     const url = new URL(location.href);
     if (url.searchParams.get("l") === targetSteamLanguage) return false;
     url.searchParams.set("l", targetSteamLanguage);
+    BOOT.holdForNavigation();
     location.replace(url.href);
     return true;
   }
@@ -232,6 +457,7 @@
     recordEvent("language redirect", `page rendered in "${rendered}", wanted "${target}"`);
     const url = new URL(location.href);
     url.searchParams.set("l", target);
+    BOOT.holdForNavigation();
     location.replace(url.href);
     return true;
   }
@@ -308,6 +534,12 @@
     confirm: ["Потвърди", "确认", "確認", "Potvrdit", "Bekræft", "Bevestigen", "Confirm", "Vahvista", "Confirmer", "Bestätigen", "Επιβεβαίωση", "Megerősítés", "Konfirmasi", "Conferma", "確認", "확인", "Bekreft", "Potwierdź", "Confirmar", "Confirmar", "Confirmă", "Подтвердить", "Confirmar", "Confirmar", "Bekräfta", "ยืนยัน", "Onayla", "Підтвердити", "Xác nhận"],
     allCategories: ["Изберете опция във всичките четири категории", "请为全部四个类别选择一个选项", "請為全部四個類別選擇一個選項", "Vyberte možnost ve všech čtyřech kategoriích", "Vælg en mulighed i alle fire kategorier", "Kies een optie in alle vier categorieën", "Choose an option in all four categories", "Valitse vaihtoehto kaikista neljästä kategoriasta", "Choisissez une option dans les quatre catégories", "Wählen Sie in allen vier Kategorien eine Option", "Επιλέξτε μια επιλογή και στις τέσσερις κατηγορίες", "Válasszon egy lehetőséget mind a négy kategóriában", "Pilih opsi di keempat kategori", "Seleziona un’opzione in tutte e quattro le categorie", "4つすべてのカテゴリで項目を選択してください", "네 가지 항목 모두에서 옵션을 선택하세요", "Velg et alternativ i alle fire kategoriene", "Wybierz opcję we wszystkich czterech kategoriach", "Escolha uma opção nas quatro categorias", "Escolha uma opção nas quatro categorias", "Alegeți o opțiune în toate cele patru categorii", "Выберите вариант во всех четырёх категориях", "Elige una opción en las cuatro categorías", "Elige una opción en las cuatro categorías", "Välj ett alternativ i alla fyra kategorier", "เลือกตัวเลือกในทั้งสี่หมวดหมู่", "Dört kategorinin tümünde bir seçenek belirleyin", "Виберіть варіант у всіх чотирьох категоріях", "Chọn một tùy chọn trong cả bốn mục"],
     nextClip: ["Зареждане на следващия клип…", "正在加载下一个片段…", "正在載入下一段片段…", "Načítání dalšího klipu…", "Indlæser næste klip…", "Volgende clip laden…", "Loading next clip…", "Ladataan seuraavaa leikettä…", "Chargement du clip suivant…", "Nächsten Clip laden…", "Φόρτωση επόμενου αποσπάσματος…", "Következő klip betöltése…", "Memuat klip berikutnya…", "Caricamento della clip successiva…", "次のクリップを読み込み中…", "다음 클립 불러오는 중…", "Laster inn neste klipp…", "Ładowanie następnego klipu…", "Carregando o próximo clipe…", "Carregando o próximo clipe…", "Se încarcă următorul clip…", "Загружаем следующий клип…", "Cargando el siguiente clip…", "Cargando el siguiente clip…", "Laddar nästa klipp…", "กำลังโหลดคลิปถัดไป…", "Sonraki klip yükleniyor…", "Завантаження наступного кліпу…", "Đang tải đoạn tiếp theo…"],
+    loggedOutIntro: ["Вие стигнахте до портала за етикетиране {brand} на Counter-Strike 2.", "您已访问 Counter-Strike 2 的 {brand} 标注门户。", "您已進入 Counter-Strike 2 的 {brand} 標註入口網站。", "Dostali jste se na portál {brand} pro označování klipů v Counter-Strike 2.", "Du er nået frem til Counter-Strike 2's {brand}-portal til mærkning.", "Je bent beland op het {brand}-labelingportaal van Counter-Strike 2.", "You have reached the Counter-Strike 2 {brand} labeling portal.", "Olet saapunut Counter-Strike 2:n {brand}-merkintäportaaliin.", "Vous êtes sur le portail d’étiquetage {brand} de Counter-Strike 2.", "Sie haben das {brand}-Labeling-Portal von Counter-Strike 2 erreicht.", "Βρίσκεστε στην πύλη επισήμανσης {brand} του Counter-Strike 2.", "A Counter-Strike 2 {brand} címkézőportáljára érkezett.", "Anda telah sampai di portal pelabelan {brand} Counter-Strike 2.", "Sei arrivato sul portale di etichettatura {brand} di Counter-Strike 2.", "Counter-Strike 2 の {brand} ラベリングポータルにアクセスしました。", "Counter-Strike 2 {brand} 라벨링 포털에 접속하셨습니다.", "Du har kommet til Counter-Strike 2s {brand}-portal for merking.", "Trafiłeś na portal etykietowania {brand} w Counter-Strike 2.", "Chegou ao portal de rotulagem {brand} do Counter-Strike 2.", "Você chegou ao portal de rotulagem {brand} do Counter-Strike 2.", "Ați ajuns pe portalul de etichetare {brand} pentru Counter-Strike 2.", "Вы попали на портал разметки {brand} для Counter-Strike 2.", "Has llegado al portal de etiquetado {brand} de Counter-Strike 2.", "Llegaste al portal de etiquetado {brand} de Counter-Strike 2.", "Du har kommit till Counter-Strike 2:s {brand}-portal för märkning.", "คุณมาถึงพอร์ทัลการติดป้ายกำกับ {brand} ของ Counter-Strike 2 แล้ว", "Counter-Strike 2 {brand} etiketleme portalına ulaştınız.", "Ви потрапили на портал розмітки {brand} для Counter-Strike 2.", "Bạn đã đến cổng gắn nhãn {brand} của Counter-Strike 2."],
+    loggedOutInvite: ["Ако сте поканени да участвате, моля, влезте в профила си.", "如果您已受邀参与，请登录。", "如果您已受邀參與，請登入。", "Pokud jste byli přizváni k účasti, přihlaste se.", "Hvis du er blevet inviteret til at deltage, skal du logge ind.", "Als je bent uitgenodigd om deel te nemen, log dan in.", "If you have been invited to participate, please log in.", "Jos sinut on kutsuttu osallistumaan, kirjaudu sisään.", "Si vous avez été invité à participer, veuillez vous connecter.", "Wenn Sie zur Teilnahme eingeladen wurden, melden Sie sich bitte an.", "Αν έχετε προσκληθεί να συμμετάσχετε, παρακαλούμε συνδεθείτε.", "Ha meghívást kapott a részvételre, kérjük, jelentkezzen be.", "Jika Anda diundang untuk berpartisipasi, silakan masuk.", "Se sei stato invitato a partecipare, accedi.", "参加に招待されている場合は、ログインしてください。", "참여 초대를 받으셨다면 로그인해 주세요.", "Hvis du er invitert til å delta, logg inn.", "Jeśli otrzymałeś zaproszenie do udziału, zaloguj się.", "Se foi convidado a participar, inicie sessão.", "Se você foi convidado a participar, faça login.", "Dacă ați fost invitat să participați, vă rugăm să vă autentificați.", "Если вас пригласили к участию, пожалуйста, войдите.", "Si te han invitado a participar, inicia sesión.", "Si te invitaron a participar, inicia sesión.", "Om du har blivit inbjuden att delta, logga in.", "หากคุณได้รับเชิญให้เข้าร่วม โปรดเข้าสู่ระบบ", "Katılmaya davet edildiyseniz lütfen giriş yapın.", "Якщо вас запросили до участі, будь ласка, увійдіть.", "Nếu bạn đã được mời tham gia, vui lòng đăng nhập."],
+    loggedOutLogin: ["Вход", "登录", "登入", "Přihlásit se", "Log ind", "Inloggen", "Log in", "Kirjaudu sisään", "Se connecter", "Anmelden", "Σύνδεση", "Bejelentkezés", "Masuk", "Accedi", "ログイン", "로그인", "Logg inn", "Zaloguj się", "Iniciar sessão", "Fazer login", "Autentificare", "Войти", "Iniciar sesión", "Iniciar sesión", "Logga in", "เข้าสู่ระบบ", "Giriş yap", "Увійти", "Đăng nhập"],
+    joinIntro: ["Поканени сте да участвате в етикетирането на данни за {brand}.", "您已受邀参与 {brand} 的数据标注。", "您已受邀參與 {brand} 的資料標註。", "Byli jste přizváni k účasti na označování dat pro {brand}.", "Du er blevet inviteret til at deltage i mærkning af data til {brand}.", "Je bent uitgenodigd om deel te nemen aan het labelen van gegevens voor {brand}.", "You have been invited to participate in labeling data for {brand}.", "Sinut on kutsuttu osallistumaan {brand}-tietojen merkitsemiseen.", "Vous avez été invité à participer à l’étiquetage de données pour {brand}.", "Sie wurden eingeladen, an der Datenkennzeichnung für {brand} teilzunehmen.", "Έχετε προσκληθεί να συμμετάσχετε στην επισήμανση δεδομένων για το {brand}.", "Meghívást kapott a {brand} adatainak címkézésében való részvételre.", "Anda diundang untuk berpartisipasi dalam pelabelan data untuk {brand}.", "Sei stato invitato a partecipare all’etichettatura dei dati per {brand}.", "{brand} のデータラベリングへの参加に招待されました。", "{brand} 데이터 라벨링에 참여하도록 초대받으셨습니다.", "Du er invitert til å delta i merking av data for {brand}.", "Zaproszono Cię do udziału w etykietowaniu danych dla {brand}.", "Foi convidado a participar na rotulagem de dados para o {brand}.", "Você foi convidado a participar da rotulagem de dados do {brand}.", "Ați fost invitat să participați la etichetarea datelor pentru {brand}.", "Вас пригласили поучаствовать в маркировке данных для {brand}.", "Te han invitado a participar en el etiquetado de datos para {brand}.", "Te invitaron a participar en el etiquetado de datos para {brand}.", "Du har blivit inbjuden att delta i märkningen av data för {brand}.", "คุณได้รับเชิญให้เข้าร่วมการติดป้ายกำกับข้อมูลสำหรับ {brand}", "{brand} için veri etiketlemeye katılmaya davet edildiniz.", "Вас запросили взяти участь у розмітці даних для {brand}.", "Bạn đã được mời tham gia gắn nhãn dữ liệu cho {brand}."],
+    joinSteam: ["Натиснете бутона по-долу, за да влезете с вашия акаунт в Steam.", "点击下方按钮，使用您的 Steam 账户登录。", "點擊下方按鈕，使用您的 Steam 帳號登入。", "Kliknutím na tlačítko níže se přihlásíte pomocí svého účtu Steam.", "Klik på knappen nedenfor for at logge ind med din Steam-konto.", "Klik op de knop hieronder om in te loggen met je Steam-account.", "Click the button below to log in with your Steam account.", "Kirjaudu sisään Steam-tililläsi napsauttamalla alla olevaa painiketta.", "Cliquez sur le bouton ci-dessous pour vous connecter avec votre compte Steam.", "Klicken Sie auf die Schaltfläche unten, um sich mit Ihrem Steam-Konto anzumelden.", "Πατήστε το παρακάτω κουμπί για να συνδεθείτε με τον λογαριασμό σας Steam.", "Kattintson az alábbi gombra, hogy Steam-fiókjával bejelentkezzen.", "Klik tombol di bawah untuk masuk dengan akun Steam Anda.", "Fai clic sul pulsante qui sotto per accedere con il tuo account Steam.", "下のボタンをクリックして、Steam アカウントでログインしてください。", "아래 버튼을 클릭하여 Steam 계정으로 로그인하세요.", "Klikk på knappen nedenfor for å logge inn med Steam-kontoen din.", "Kliknij przycisk poniżej, aby zalogować się za pomocą konta Steam.", "Clique no botão abaixo para iniciar sessão com a sua conta Steam.", "Clique no botão abaixo para fazer login com sua conta Steam.", "Faceți clic pe butonul de mai jos pentru a vă autentifica cu contul Steam.", "Нажмите на кнопку ниже, чтобы войти в систему с помощью своего аккаунта Steam.", "Haz clic en el botón de abajo para iniciar sesión con tu cuenta de Steam.", "Haz clic en el botón de abajo para iniciar sesión con tu cuenta de Steam.", "Klicka på knappen nedan för att logga in med ditt Steam-konto.", "คลิกปุ่มด้านล่างเพื่อเข้าสู่ระบบด้วยบัญชี Steam ของคุณ", "Steam hesabınızla giriş yapmak için aşağıdaki düğmeye tıklayın.", "Натисніть кнопку нижче, щоб увійти за допомогою облікового запису Steam.", "Nhấp vào nút bên dưới để đăng nhập bằng tài khoản Steam của bạn."],
+    loadingInterface: ["Зареждане…", "正在加载…", "正在載入…", "Načítání…", "Indlæser…", "Laden…", "Loading…", "Ladataan…", "Chargement…", "Wird geladen…", "Φόρτωση…", "Betöltés…", "Memuat…", "Caricamento…", "読み込み中…", "불러오는 중…", "Laster…", "Ładowanie…", "A carregar…", "Carregando…", "Se încarcă…", "Загрузка…", "Cargando…", "Cargando…", "Läser in…", "กำลังโหลด…", "Yükleniyor…", "Завантаження…", "Đang tải…"],
     sendFailed: ["Неуспешно изпращане на присъдата. Опитайте отново", "提交判定失败，请重试", "提交判定失敗，請再試一次", "Odeslání verdiktu se nezdařilo. Zkuste to znovu", "Afgørelsen kunne ikke sendes. Prøv igen", "Verzenden van oordeel mislukt. Probeer het opnieuw", "Could not submit verdict. Try again", "Arvion lähetys epäonnistui. Yritä uudelleen", "Échec de l’envoi du verdict. Réessayez", "Bewertung konnte nicht gesendet werden. Erneut versuchen", "Αποτυχία υποβολής ετυμηγορίας. Δοκιμάστε ξανά", "Az ítélet beküldése nem sikerült. Próbálja újra", "Gagal mengirim vonis. Coba lagi", "Invio del verdetto non riuscito. Riprova", "判定を送信できませんでした。もう一度お試しください", "판정을 제출하지 못했습니다. 다시 시도하세요", "Kunne ikke sende vurderingen. Prøv igjen", "Nie udało się wysłać werdyktu. Spróbuj ponownie", "Não foi possível enviar o veredito. Tente novamente", "Não foi possível enviar o veredito. Tente novamente", "Nu s-a putut trimite verdictul. Încercați din nou", "Не удалось отправить вердикт. Попробуйте ещё раз", "No se pudo enviar el veredicto. Inténtalo de nuevo", "No se pudo enviar el veredicto. Inténtalo de nuevo", "Det gick inte att skicka bedömningen. Försök igen", "ส่งคำตัดสินไม่สำเร็จ โปรดลองอีกครั้ง", "Karar gönderilemedi. Yeniden deneyin", "Не вдалося надіслати вердикт. Спробуйте ще раз", "Không thể gửi phán quyết. Hãy thử lại"],
     selectAll: ["Изберете опции във всички категории", "选择所有类别", "選取所有類別", "Vyberte všechny kategorie", "Vælg alle kategorier", "Selecteer alle categorieën", "Select all categories", "Valitse kaikki kategoriat", "Sélectionner toutes les catégories", "Alle Kategorien auswählen", "Επιλέξτε όλες τις κατηγορίες", "Válasszon minden kategóriát", "Pilih semua kategori", "Seleziona tutte le categorie", "すべてのカテゴリを選択", "모든 항목 선택", "Velg alle kategorier", "Wybierz wszystkie kategorie", "Selecione todas as categorias", "Selecione todas as categorias", "Selectați toate categoriile", "Выберите вариант во всех четырёх категориях", "Selecciona todas las categorías", "Selecciona todas las categorías", "Välj alla kategorier", "เลือกทุกหมวดหมู่", "Tüm kategorileri seçin", "Виберіть усі категорії", "Chọn tất cả danh mục"],
     unsafe: ["Изпращането е отменено: формулярът води извън counter-strike.net", "已取消提交：表单指向 counter-strike.net 以外", "已取消提交：表單指向 counter-strike.net 以外", "Odeslání zrušeno: formulář vede mimo counter-strike.net", "Afsendelse annulleret: formularen fører uden for counter-strike.net", "Verzenden geannuleerd: formulier verwijst buiten counter-strike.net", "Submission cancelled: form points outside counter-strike.net", "Lähetys peruutettu: lomake johtaa counter-strike.net-sivuston ulkopuolelle", "Envoi annulé : le formulaire mène hors de counter-strike.net", "Senden abgebrochen: Formular führt außerhalb von counter-strike.net", "Η υποβολή ακυρώθηκε: η φόρμα οδηγεί εκτός του counter-strike.net", "Beküldés megszakítva: az űrlap a counter-strike.net-en kívülre mutat", "Pengiriman dibatalkan: formulir mengarah ke luar counter-strike.net", "Invio annullato: il modulo rimanda fuori da counter-strike.net", "送信をキャンセルしました：フォームの送信先が counter-strike.net の外です", "제출 취소: 양식이 counter-strike.net 외부로 연결됩니다", "Sending avbrutt: skjemaet peker utenfor counter-strike.net", "Wysyłanie anulowane: formularz prowadzi poza counter-strike.net", "Envio cancelado: o formulário aponta para fora de counter-strike.net", "Envio cancelado: o formulário aponta para fora de counter-strike.net", "Trimitere anulată: formularul duce în afara counter-strike.net", "Отправка отменена: форма ведёт за пределы counter-strike.net", "Envío cancelado: el formulario apunta fuera de counter-strike.net", "Envío cancelado: el formulario apunta fuera de counter-strike.net", "Skickandet avbröts: formuläret leder utanför counter-strike.net", "ยกเลิกการส่ง: แบบฟอร์มชี้ไปนอก counter-strike.net", "Gönderim iptal edildi: form counter-strike.net dışına yönlendiriyor", "Надсилання скасовано: форма веде за межі counter-strike.net", "Đã hủy gửi: biểu mẫu dẫn ra ngoài counter-strike.net"],
@@ -445,6 +677,83 @@
     settingsTimeout: ["Следующий клип не загрузился. Проверьте соединение; вердикт не отправляется повторно автоматически.", "下一个片段未能加载。请检查连接；系统不会自动重复提交判定。", "下一段片段未能載入。請檢查連線；系統不會自動重複提交判定。", "Další klip se nenačetl. Zkontrolujte připojení; verdikt se automaticky znovu neodešle.", "Næste klip blev ikke indlæst. Tjek forbindelsen; afgørelsen sendes ikke igen automatisk.", "De volgende clip is niet geladen. Controleer je verbinding; het oordeel wordt niet automatisch opnieuw verzonden.", "The next clip did not load. Check your connection; the verdict will not be resubmitted automatically.", "Seuraava klippi ei latautunut. Tarkista yhteys; arviota ei lähetetä automaattisesti uudelleen.", "Le clip suivant n’a pas chargé. Vérifiez la connexion ; le verdict ne sera pas renvoyé automatiquement.", "Der nächste Clip wurde nicht geladen. Prüfe die Verbindung; das Urteil wird nicht automatisch erneut gesendet.", "Δεν φορτώθηκε το επόμενο κλιπ. Έλεγξε τη σύνδεση· η κρίση δεν θα υποβληθεί ξανά αυτόματα.", "A következő klip nem töltődött be. Ellenőrizd a kapcsolatot; az ítélet nem lesz automatikusan újraküldve.", "Klip berikutnya tidak dimuat. Periksa koneksi; vonis tidak akan dikirim ulang otomatis.", "La clip successiva non è stata caricata. Controlla la connessione; il verdetto non verrà reinviato automaticamente.", "次のクリップを読み込めませんでした。接続を確認してください。判定は自動で再送信されません。", "다음 클립을 불러오지 못했습니다. 연결을 확인하세요. 판정은 자동으로 다시 제출되지 않습니다.", "Neste klipp ble ikke lastet inn. Sjekk tilkoblingen; vurderingen sendes ikke inn på nytt automatisk.", "Nie udało się załadować kolejnego klipu. Sprawdź połączenie; werdykt nie zostanie wysłany ponownie automatycznie.", "O próximo clipe não carregou. Verifique a conexão; o veredito não será reenviado automaticamente.", "O próximo clipe não carregou. Verifique a conexão; o veredito não será reenviado automaticamente.", "Următorul clip nu s-a încărcat. Verifică conexiunea; verdictul nu va fi retrimis automat.", "Следующий клип не загрузился. Проверьте соединение; вердикт не отправляется повторно автоматически.", "No se cargó el siguiente clip. Comprueba la conexión; el veredicto no se enviará otra vez automáticamente.", "No se cargó el siguiente clip. Comprueba la conexión; el veredicto no se enviará otra vez automáticamente.", "Nästa klipp kunde inte laddas. Kontrollera anslutningen; bedömningen skickas inte automatiskt igen.", "โหลดคลิปถัดไปไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อ ระบบจะไม่ส่งคำตัดสินซ้ำโดยอัตโนมัติ", "Sonraki klip yüklenmedi. Bağlantını kontrol et; karar otomatik olarak yeniden gönderilmez.", "Наступний кліп не завантажився. Перевірте з’єднання; вердикт не буде надіслано повторно автоматично.", "Đoạn tiếp theo không tải được. Hãy kiểm tra kết nối; phán quyết sẽ không tự động gửi lại."],
   };
 
+  // Number display: UI text for all 29 languages (index-aligned with LOCALE_INDEX).
+  const NUMBER_TEXT_ROWS = {
+    ndTitle: ["Показване на числата", "数字显示", "數字顯示", "Zobrazení čísel", "Visning af tal", "Cijferweergave", "Number Display", "Lukujen esitys", "Affichage des nombres", "Zahlenanzeige", "Εμφάνιση αριθμών", "Számok megjelenítése", "Tampilan Angka", "Visualizzazione dei numeri", "数値の表示", "숫자 표시", "Visning av tall", "Wyświetlanie liczb", "Apresentação de números", "Exibição de números", "Afișarea numerelor", "Отображение чисел", "Visualización de números", "Visualización de números", "Visning av tal", "การแสดงตัวเลข", "Sayı Görünümü", "Відображення чисел", "Hiển thị số"],
+    ndOpenNote: ["Изберете как се показват числа като брояча на клиповете: с разделители, съкратено, с думи или в научен запис.", "选择数字（如已标注视频数量）的显示方式：千位分隔、缩写、完整名称或科学计数法。", "選擇數字（如已標註影片數量）的顯示方式：千位分隔、縮寫、完整名稱或科學記號。", "Zvolte, jak se zobrazují čísla, například počet klipů: s oddělovači, zkráceně, slovy nebo vědecky.", "Vælg, hvordan tal som dit klipantal vises: med skilletegn, kompakt, som fulde navne eller videnskabeligt.", "Kies hoe getallen zoals je clipteller worden getoond: met scheidingstekens, compact, voluit of wetenschappelijk.", "Choose how numbers such as your clip count are shown: separators, compact, full names or scientific.", "Valitse, miten luvut, kuten klippimääräsi, näytetään: erottimin, tiiviisti, nimillä tai tieteellisesti.", "Choisissez l’affichage des nombres, comme votre compteur de clips : séparateurs, compact, noms complets ou scientifique.", "Legen Sie fest, wie Zahlen wie Ihr Clip-Zähler angezeigt werden: mit Trennzeichen, kompakt, ausgeschrieben oder wissenschaftlich.", "Επιλέξτε πώς εμφανίζονται αριθμοί όπως ο μετρητής κλιπ: με διαχωριστικά, συμπαγώς, με ονόματα ή επιστημονικά.", "Válassza ki, hogyan jelenjenek meg a számok, például a klipszámláló: elválasztókkal, tömören, szavakkal vagy tudományosan.", "Pilih cara angka seperti jumlah klip Anda ditampilkan: pemisah, ringkas, nama lengkap, atau ilmiah.", "Scegli come mostrare i numeri, come il contatore dei clip: separatori, compatto, nomi estesi o scientifico.", "クリップ数などの数値の表示方法を選びます：区切り文字、短縮形、名称表記、指数表記。", "클립 수 같은 숫자를 표시하는 방식을 고르세요: 구분 기호, 축약, 전체 이름, 과학적 표기.", "Velg hvordan tall som klippantallet ditt vises: med skilletegn, kompakt, som fulle navn eller vitenskapelig.", "Wybierz, jak wyświetlać liczby, np. licznik klipów: z separatorami, w skrócie, słownie lub naukowo.", "Escolha como são apresentados números como a contagem de clipes: separadores, compacto, nomes completos ou científico.", "Escolha como números como a contagem de clipes são exibidos: separadores, compacto, nomes completos ou científico.", "Alegeți cum se afișează numerele, precum contorul de clipuri: cu separatori, compact, cu nume complete sau științific.", "Выберите, как показывать числа, например счётчик роликов: с разделителями, сокращённо, словами или в научной записи.", "Elige cómo se muestran números como el contador de clips: separadores, compacto, nombres completos o científico.", "Elige cómo se muestran números como el contador de clips: separadores, compacto, nombres completos o científico.", "Välj hur tal som ditt klippantal visas: med avgränsare, kompakt, som fulla namn eller vetenskapligt.", "เลือกวิธีแสดงตัวเลข เช่น จำนวนคลิป: ตัวคั่น แบบย่อ ชื่อเต็ม หรือแบบวิทยาศาสตร์", "Klip sayınız gibi sayıların nasıl gösterileceğini seçin: ayraçlı, kısaltılmış, tam adlı veya bilimsel.", "Оберіть, як показувати числа, наприклад лічильник роликів: з роздільниками, скорочено, словами або в науковому записі.", "Chọn cách hiển thị các số như số clip của bạn: dấu phân cách, rút gọn, tên đầy đủ hoặc ký hiệu khoa học."],
+    ndOpenButton: ["Настройки на числата", "数字设置", "數字設定", "Nastavení čísel", "Taltindstillinger", "Cijferinstellingen", "Number settings", "Lukuasetukset", "Paramètres des nombres", "Zahleneinstellungen", "Ρυθμίσεις αριθμών", "Számbeállítások", "Pengaturan angka", "Impostazioni numeri", "数値の設定", "숫자 설정", "Tallinnstillinger", "Ustawienia liczb", "Definições de números", "Configurações de números", "Setări pentru numere", "Настройки чисел", "Ajustes de números", "Configuración de números", "Talinställningar", "ตั้งค่าตัวเลข", "Sayı ayarları", "Налаштування чисел", "Cài đặt số"],
+    ndEnable: ["Собствен формат на числата", "自定义数字显示", "自訂數字顯示", "Vlastní zobrazení čísel", "Tilpasset talvisning", "Eigen cijferweergave", "Custom number display", "Mukautettu lukujen esitys", "Affichage personnalisé des nombres", "Eigene Zahlenanzeige", "Προσαρμοσμένη εμφάνιση αριθμών", "Egyéni számmegjelenítés", "Tampilan angka kustom", "Visualizzazione personalizzata dei numeri", "数値表示をカスタマイズ", "사용자 지정 숫자 표시", "Egendefinert tallvisning", "Własny format liczb", "Apresentação personalizada de números", "Exibição personalizada de números", "Afișare personalizată a numerelor", "Свой формат чисел", "Visualización personalizada de números", "Visualización personalizada de números", "Anpassad talvisning", "การแสดงตัวเลขแบบกำหนดเอง", "Özel sayı görünümü", "Власний формат чисел", "Hiển thị số tùy chỉnh"],
+    ndOffNote: ["Изключено: числата се показват точно както ги пише сайтът. Прегледът по-долу все пак работи.", "已关闭：数字将按网站原样显示。下方预览仍可使用。", "已關閉：數字將依網站原樣顯示。下方預覽仍可使用。", "Vypnuto: čísla se zobrazují přesně tak, jak je píše web. Náhled níže přesto funguje.", "Slået fra: tal vises præcis, som websiden skriver dem. Forhåndsvisningen nedenfor virker stadig.", "Uit: getallen worden getoond zoals de website ze schrijft. Het voorbeeld hieronder werkt nog steeds.", "Off: numbers appear exactly as the website writes them. The preview below still works.", "Pois: luvut näkyvät täsmälleen sellaisina kuin sivusto ne kirjoittaa. Alla oleva esikatselu toimii silti.", "Désactivé : les nombres s’affichent exactement comme le site les écrit. L’aperçu ci-dessous fonctionne toujours.", "Aus: Zahlen erscheinen genau so, wie die Website sie schreibt. Die Vorschau unten funktioniert trotzdem.", "Ανενεργό: οι αριθμοί εμφανίζονται ακριβώς όπως τους γράφει ο ιστότοπος. Η προεπισκόπηση παρακάτω λειτουργεί κανονικά.", "Kikapcsolva: a számok pontosan úgy jelennek meg, ahogy az oldal írja őket. Az alábbi előnézet így is működik.", "Nonaktif: angka tampil persis seperti yang ditulis situs. Pratinjau di bawah tetap berfungsi.", "Disattivato: i numeri appaiono esattamente come li scrive il sito. L’anteprima qui sotto funziona comunque.", "オフ：数値はサイトの表記のまま表示されます。下のプレビューは引き続き使えます。", "꺼짐: 숫자는 웹사이트가 쓴 그대로 표시됩니다. 아래 미리보기는 계속 사용할 수 있습니다.", "Av: tall vises nøyaktig slik nettstedet skriver dem. Forhåndsvisningen nedenfor fungerer likevel.", "Wyłączone: liczby wyglądają dokładnie tak, jak zapisuje je strona. Podgląd poniżej nadal działa.", "Desativado: os números aparecem exatamente como o site os escreve. A pré-visualização abaixo continua a funcionar.", "Desativado: os números aparecem exatamente como o site os escreve. A prévia abaixo continua funcionando.", "Dezactivat: numerele apar exact așa cum le scrie site-ul. Previzualizarea de mai jos funcționează în continuare.", "Выключено: числа показываются так, как их пишет сайт. Предпросмотр ниже всё равно работает.", "Desactivado: los números aparecen exactamente como los escribe el sitio. La vista previa de abajo sigue funcionando.", "Desactivado: los números aparecen exactamente como los escribe el sitio. La vista previa de abajo sigue funcionando.", "Av: tal visas exakt som webbplatsen skriver dem. Förhandsvisningen nedan fungerar ändå.", "ปิด: ตัวเลขจะแสดงตามที่เว็บไซต์เขียนทุกประการ ตัวอย่างด้านล่างยังใช้งานได้", "Kapalı: sayılar sitenin yazdığı gibi görünür. Aşağıdaki önizleme yine de çalışır.", "Вимкнено: числа показуються так, як їх пише сайт. Попередній перегляд нижче все одно працює.", "Tắt: các số hiển thị đúng như trang web viết. Bản xem trước bên dưới vẫn hoạt động."],
+    ndProfiles: ["Профили", "配置方案", "設定檔", "Profily", "Profiler", "Profielen", "Profiles", "Profiilit", "Profils", "Profile", "Προφίλ", "Profilok", "Profil", "Profili", "プロファイル", "프로필", "Profiler", "Profile", "Perfis", "Perfis", "Profiluri", "Профили", "Perfiles", "Perfiles", "Profiler", "โปรไฟล์", "Profiller", "Профілі", "Hồ sơ"],
+    ndProfClassic: ["Класически", "经典", "經典", "Klasický", "Klassisk", "Klassiek", "Classic", "Perinteinen", "Classique", "Klassisch", "Κλασικό", "Klasszikus", "Klasik", "Classico", "クラシック", "클래식", "Klassisk", "Klasyczny", "Clássico", "Clássico", "Clasic", "Классика", "Clásico", "Clásico", "Klassisk", "คลาสสิก", "Klasik", "Класика", "Cổ điển"],
+    ndProfReadable: ["Четим", "易读", "易讀", "Čitelný", "Letlæselig", "Leesbaar", "Readable", "Luettava", "Lisible", "Gut lesbar", "Ευανάγνωστο", "Olvasható", "Mudah dibaca", "Leggibile", "読みやすい", "읽기 쉬움", "Lesbar", "Czytelny", "Legível", "Legível", "Lizibil", "Читаемый", "Legible", "Legible", "Läsbar", "อ่านง่าย", "Okunaklı", "Читабельний", "Dễ đọc"],
+    ndProfCustom: ["Собствен", "自定义", "自訂", "Vlastní", "Tilpasset", "Eigen", "Custom", "Oma", "Personnalisé", "Benutzerdefiniert", "Προσαρμοσμένο", "Egyéni", "Kustom", "Personalizzato", "カスタム", "사용자 지정", "Egendefinert", "Własny", "Personalizado", "Personalizado", "Personalizat", "Свой", "Personalizado", "Personalizado", "Anpassad", "กำหนดเอง", "Özel", "Власний", "Tùy chỉnh"],
+    ndProfName: ["Име на профила", "方案名称", "設定檔名稱", "Název profilu", "Profilnavn", "Profielnaam", "Profile name", "Profiilin nimi", "Nom du profil", "Profilname", "Όνομα προφίλ", "Profil neve", "Nama profil", "Nome del profilo", "プロファイル名", "프로필 이름", "Profilnavn", "Nazwa profilu", "Nome do perfil", "Nome do perfil", "Numele profilului", "Название профиля", "Nombre del perfil", "Nombre del perfil", "Profilnamn", "ชื่อโปรไฟล์", "Profil adı", "Назва профілю", "Tên hồ sơ"],
+    ndProfSave: ["Запази като нов", "另存为新方案", "另存為新設定檔", "Uložit jako nový", "Gem som ny", "Opslaan als nieuw", "Save as new", "Tallenna uutena", "Enregistrer comme nouveau", "Als neu speichern", "Αποθήκευση ως νέο", "Mentés újként", "Simpan sebagai baru", "Salva come nuovo", "新規保存", "새로 저장", "Lagre som ny", "Zapisz jako nowy", "Guardar como novo", "Salvar como novo", "Salvează ca nou", "Сохранить как новый", "Guardar como nuevo", "Guardar como nuevo", "Spara som ny", "บันทึกเป็นใหม่", "Yeni olarak kaydet", "Зберегти як новий", "Lưu thành mới"],
+    ndProfUpdate: ["Обнови", "更新", "更新", "Aktualizovat", "Opdatér", "Bijwerken", "Update", "Päivitä", "Mettre à jour", "Aktualisieren", "Ενημέρωση", "Frissítés", "Perbarui", "Aggiorna", "更新", "업데이트", "Oppdater", "Aktualizuj", "Atualizar", "Atualizar", "Actualizează", "Обновить", "Actualizar", "Actualizar", "Uppdatera", "อัปเดต", "Güncelle", "Оновити", "Cập nhật"],
+    ndProfDelete: ["Изтрий", "删除", "刪除", "Smazat", "Slet", "Verwijderen", "Delete", "Poista", "Supprimer", "Löschen", "Διαγραφή", "Törlés", "Hapus", "Elimina", "削除", "삭제", "Slett", "Usuń", "Eliminar", "Excluir", "Șterge", "Удалить", "Eliminar", "Eliminar", "Ta bort", "ลบ", "Sil", "Видалити", "Xóa"],
+    ndFormat: ["Формат", "格式", "格式", "Formát", "Format", "Indeling", "Format", "Muoto", "Format", "Format", "Μορφή", "Formátum", "Format", "Formato", "形式", "형식", "Format", "Format", "Formato", "Formato", "Format", "Формат", "Formato", "Formato", "Format", "รูปแบบ", "Biçim", "Формат", "Định dạng"],
+    ndModeStandard: ["Стандартен", "标准", "標準", "Standardní", "Standard", "Standaard", "Standard", "Vakio", "Standard", "Standard", "Τυπικό", "Normál", "Standar", "Standard", "標準", "표준", "Standard", "Standardowy", "Padrão", "Padrão", "Standard", "Стандартный", "Estándar", "Estándar", "Standard", "มาตรฐาน", "Standart", "Стандартний", "Tiêu chuẩn"],
+    ndModeSeparators: ["Разделители", "分隔符", "分隔符號", "Oddělovače", "Skilletegn", "Scheidingstekens", "Separators", "Erottimet", "Séparateurs", "Trennzeichen", "Διαχωριστικά", "Elválasztók", "Pemisah", "Separatori", "区切り文字", "구분 기호", "Skilletegn", "Separatory", "Separadores", "Separadores", "Separatori", "Разделители", "Separadores", "Separadores", "Avgränsare", "ตัวคั่น", "Ayraçlar", "Роздільники", "Dấu phân cách"],
+    ndModeCompact: ["Съкратен", "紧凑", "精簡", "Zkrácený", "Kompakt", "Compact", "Compact", "Tiivis", "Compact", "Kompakt", "Συμπαγές", "Tömör", "Ringkas", "Compatto", "短縮", "축약", "Kompakt", "Skrócony", "Compacto", "Compacto", "Compact", "Сокращённый", "Compacto", "Compacto", "Kompakt", "แบบย่อ", "Kısaltılmış", "Скорочений", "Rút gọn"],
+    ndModeNames: ["С думи", "完整名称", "完整名稱", "Slovy", "Fulde navne", "Voluit", "Full names", "Nimillä", "Noms complets", "Ausgeschrieben", "Πλήρη ονόματα", "Szavakkal", "Nama lengkap", "Nomi estesi", "名称表記", "전체 이름", "Fulle navn", "Słownie", "Nomes completos", "Nomes completos", "Nume complete", "Словами", "Nombres completos", "Nombres completos", "Fulla namn", "ชื่อเต็ม", "Tam adlar", "Словами", "Tên đầy đủ"],
+    ndModeScientific: ["Научен", "科学计数", "科學記號", "Vědecký", "Videnskabelig", "Wetenschappelijk", "Scientific", "Tieteellinen", "Scientifique", "Wissenschaftlich", "Επιστημονικό", "Tudományos", "Ilmiah", "Scientifico", "指数表記", "과학적 표기", "Vitenskapelig", "Naukowy", "Científico", "Científico", "Științific", "Научный", "Científico", "Científico", "Vetenskaplig", "แบบวิทยาศาสตร์", "Bilimsel", "Науковий", "Khoa học"],
+    ndDescStandard: ["Точно както го пише самият сайт.", "与网站原样显示完全一致。", "與網站原樣顯示完全一致。", "Přesně tak, jak to píše sám web.", "Præcis som websiden skriver det.", "Precies zoals de website het schrijft.", "Exactly as the website writes it.", "Täsmälleen niin kuin sivusto sen kirjoittaa.", "Exactement comme le site l’écrit.", "Genau so, wie die Website es schreibt.", "Ακριβώς όπως το γράφει ο ιστότοπος.", "Pontosan úgy, ahogy az oldal írja.", "Persis seperti yang ditulis situs.", "Esattamente come lo scrive il sito.", "サイトの表記そのままです。", "웹사이트가 쓴 그대로 표시합니다.", "Nøyaktig slik nettstedet skriver det.", "Dokładnie tak, jak zapisuje to strona.", "Exatamente como o site o escreve.", "Exatamente como o site o escreve.", "Exact așa cum îl scrie site-ul.", "Как пишет сам сайт.", "Exactamente como lo escribe el sitio.", "Exactamente como lo escribe el sitio.", "Exakt som webbplatsen skriver det.", "ตามที่เว็บไซต์เขียนทุกประการ", "Sitenin yazdığı gibi.", "Так, як пише сам сайт.", "Đúng như trang web viết."],
+    ndDescSeparators: ["Групи от по три цифри според езика.", "按语言习惯每三位分组。", "依語言習慣每三位分組。", "Skupiny po třech číslicích podle jazyka.", "Grupper på tre cifre efter sproget.", "Groepen van drie cijfers, volgens de taal.", "Groups of three digits, by language.", "Kolmen numeron ryhmät kielen mukaan.", "Groupes de trois chiffres, selon la langue.", "Dreiergruppen von Ziffern, je nach Sprache.", "Ομάδες τριών ψηφίων, ανά γλώσσα.", "Három számjegyes csoportok, nyelv szerint.", "Kelompok tiga digit, sesuai bahasa.", "Gruppi di tre cifre, secondo la lingua.", "言語に合わせて3桁ごとに区切ります。", "언어에 맞게 세 자리씩 묶습니다.", "Grupper på tre sifre, etter språk.", "Grupy po trzy cyfry, zależnie od języka.", "Grupos de três dígitos, conforme o idioma.", "Grupos de três dígitos, conforme o idioma.", "Grupe de trei cifre, în funcție de limbă.", "Группы по три цифры, по правилам языка.", "Grupos de tres cifras, según el idioma.", "Grupos de tres cifras, según el idioma.", "Grupper om tre siffror, efter språk.", "จัดกลุ่มทีละสามหลักตามภาษา", "Dile göre üçlü basamak grupları.", "Групи по три цифри за правилами мови.", "Nhóm ba chữ số, theo ngôn ngữ."],
+    ndDescCompact: ["Кратка форма със суфикс, напр. 1,6 хил.", "带后缀的简短形式，如 1.6K。", "帶後綴的簡短形式，如 1.6K。", "Krátká forma s příponou, např. 1,6 tis.", "Kort form med endelse, fx 1,6 t.", "Korte vorm met achtervoegsel, bijv. 1,6K.", "Short form with a suffix, like 1.6K.", "Lyhyt muoto päätteellä, esim. 1,6 t.", "Forme courte avec suffixe, p. ex. 1,6 k.", "Kurzform mit Suffix, z. B. 1,6 Tsd.", "Σύντομη μορφή με επίθημα, π.χ. 1,6 χιλ.", "Rövid alak utótaggal, pl. 1,6 E.", "Bentuk singkat dengan akhiran, mis. 1,6 rb.", "Forma breve con suffisso, ad es. 1,6 mila.", "接尾辞付きの短い形。例：1.6万。", "접미사가 붙은 짧은 형태. 예: 1.6천.", "Kort form med endelse, f.eks. 1,6 k.", "Krótka forma z przyrostkiem, np. 1,6 tys.", "Forma curta com sufixo, p. ex. 1,6 mil.", "Forma curta com sufixo, p. ex. 1,6 mil.", "Formă scurtă cu sufix, de ex. 1,6 K.", "Краткая форма с суффиксом, например 1,6 тыс.", "Forma corta con sufijo, p. ej. 1,6 mil.", "Forma corta con sufijo, p. ej. 1,6 mil.", "Kort form med ändelse, t.ex. 1,6 tn.", "รูปแบบสั้นพร้อมคำลงท้าย เช่น 1.6K", "Ekli kısa biçim, örn. 1,6 B.", "Коротка форма із суфіксом, наприклад 1,6 тис.", "Dạng ngắn kèm hậu tố, ví dụ 1,6K."],
+    ndDescNames: ["Изписани имена на редовете, напр. 1,6 хиляди.", "写出数量级名称，如 1.6 千。", "寫出數量級名稱，如 1.6 千。", "Vypsané názvy řádů, např. 1,6 tisíce.", "Udskrevne navne, fx 1,6 tusind.", "Uitgeschreven namen, bijv. 1,6 duizend.", "Written-out names, like 1.6 thousand.", "Kirjoitetut nimet, esim. 1,6 tuhatta.", "Noms écrits en toutes lettres, p. ex. 1,6 millier.", "Ausgeschriebene Namen, z. B. 1,6 Tausend.", "Γραμμένα ονόματα, π.χ. 1,6 χιλιάδες.", "Kiírt nevek, pl. 1,6 ezer.", "Nama yang ditulis lengkap, mis. 1,6 ribu.", "Nomi scritti per esteso, ad es. 1,6 mila.", "桁の名称で表記します。例：1.6千。", "자릿수 이름을 풀어서 씁니다. 예: 1.6천.", "Utskrevne navn, f.eks. 1,6 tusen.", "Wypisane nazwy rzędów, np. 1,6 tysiąca.", "Nomes por extenso, p. ex. 1,6 mil.", "Nomes por extenso, p. ex. 1,6 mil.", "Nume scrise în întregime, de ex. 1,6 mii.", "Названия порядков, например 1,6 тысячи.", "Nombres escritos por extenso, p. ej. 1,6 mil.", "Nombres escritos por extenso, p. ej. 1,6 mil.", "Utskrivna namn, t.ex. 1,6 tusen.", "เขียนชื่อหลักเต็ม เช่น 1.6 พัน", "Yazıyla adlar, örn. 1,6 bin.", "Назви порядків, наприклад 1,6 тисячі.", "Tên viết đầy đủ, ví dụ 1,6 nghìn."],
+    ndDescScientific: ["Мантиса и степен на десетката.", "尾数加十的幂。", "尾數加十的冪。", "Mantisa a mocnina deseti.", "Mantisse og tierpotens.", "Een mantisse en een macht van tien.", "A mantissa and a power of ten.", "Mantissa ja kymmenen potenssi.", "Une mantisse et une puissance de dix.", "Mantisse und Zehnerpotenz.", "Mantissa και δύναμη του δέκα.", "Mantissza és tízhatvány.", "Mantisa dan pangkat sepuluh.", "Una mantissa e una potenza di dieci.", "仮数と10のべき乗で表します。", "가수와 10의 거듭제곱으로 표기합니다.", "Mantisse og tierpotens.", "Mantysa i potęga dziesięciu.", "Uma mantissa e uma potência de dez.", "Uma mantissa e uma potência de dez.", "O mantisă și o putere a lui zece.", "Мантисса и степень десяти.", "Una mantisa y una potencia de diez.", "Una mantisa y una potencia de diez.", "Mantissa och tiopotens.", "แมนทิสซากับยกกำลังของสิบ", "Bir mantis ve on üssü.", "Мантиса і степінь десяти.", "Một phần định trị và lũy thừa của mười."],
+    ndPreview: ["Преглед", "预览", "預覽", "Náhled", "Forhåndsvisning", "Voorbeeld", "Preview", "Esikatselu", "Aperçu", "Vorschau", "Προεπισκόπηση", "Előnézet", "Pratinjau", "Anteprima", "プレビュー", "미리보기", "Forhåndsvisning", "Podgląd", "Pré-visualização", "Prévia", "Previzualizare", "Предпросмотр", "Vista previa", "Vista previa", "Förhandsvisning", "ตัวอย่าง", "Önizleme", "Попередній перегляд", "Xem trước"],
+    ndPreviewLang: ["Език на прегледа", "预览语言", "預覽語言", "Jazyk náhledu", "Forhåndsvisningssprog", "Voorbeeldtaal", "Preview language", "Esikatselun kieli", "Langue de l’aperçu", "Vorschausprache", "Γλώσσα προεπισκόπησης", "Előnézet nyelve", "Bahasa pratinjau", "Lingua dell’anteprima", "プレビューの言語", "미리보기 언어", "Forhåndsvisningsspråk", "Język podglądu", "Idioma da pré-visualização", "Idioma da prévia", "Limba previzualizării", "Язык предпросмотра", "Idioma de la vista previa", "Idioma de la vista previa", "Språk för förhandsvisning", "ภาษาของตัวอย่าง", "Önizleme dili", "Мова попереднього перегляду", "Ngôn ngữ xem trước"],
+    ndPreviewNote: ["Променя само прегледа, не езика на DemoScope.", "仅更改预览，不会更改 DemoScope 的语言。", "僅更改預覽，不會更改 DemoScope 的語言。", "Mění jen náhled, ne jazyk DemoScope.", "Ændrer kun forhåndsvisningen, ikke DemoScopes sprog.", "Verandert alleen het voorbeeld, niet de taal van DemoScope.", "Changes only the preview, not DemoScope's language.", "Muuttaa vain esikatselua, ei DemoScopen kieltä.", "Ne modifie que l’aperçu, pas la langue de DemoScope.", "Ändert nur die Vorschau, nicht die Sprache von DemoScope.", "Αλλάζει μόνο την προεπισκόπηση, όχι τη γλώσσα του DemoScope.", "Csak az előnézetet módosítja, a DemoScope nyelvét nem.", "Hanya mengubah pratinjau, bukan bahasa DemoScope.", "Cambia solo l’anteprima, non la lingua di DemoScope.", "変更されるのはプレビューのみで、DemoScope の言語は変わりません。", "미리보기만 바뀌며 DemoScope의 언어는 바뀌지 않습니다.", "Endrer bare forhåndsvisningen, ikke språket i DemoScope.", "Zmienia tylko podgląd, nie język DemoScope.", "Altera apenas a pré-visualização, não o idioma do DemoScope.", "Altera apenas a prévia, não o idioma do DemoScope.", "Schimbă doar previzualizarea, nu limba DemoScope.", "Меняет только предпросмотр, а не язык DemoScope.", "Solo cambia la vista previa, no el idioma de DemoScope.", "Solo cambia la vista previa, no el idioma de DemoScope.", "Ändrar bara förhandsvisningen, inte språket i DemoScope.", "เปลี่ยนเฉพาะตัวอย่าง ไม่เปลี่ยนภาษาของ DemoScope", "Yalnızca önizlemeyi değiştirir, DemoScope dilini değil.", "Змінює лише попередній перегляд, а не мову DemoScope.", "Chỉ thay đổi bản xem trước, không đổi ngôn ngữ của DemoScope."],
+    ndManual: ["Вашето число", "自定义数字", "自訂數字", "Vlastní číslo", "Dit tal", "Je eigen getal", "Your number", "Oma luku", "Votre nombre", "Ihre Zahl", "Ο αριθμός σας", "Saját szám", "Angka Anda", "Il tuo numero", "任意の数値", "직접 입력", "Ditt tall", "Własna liczba", "O seu número", "Seu número", "Numărul dvs.", "Своё число", "Tu número", "Tu número", "Ditt tal", "ตัวเลขของคุณ", "Kendi sayınız", "Власне число", "Số của bạn"],
+    ndInvalid: ["Въведете цяло число: цифри, 1e100 или 10^100 (до 4000 цифри).", "请输入整数：数字、1e100 或 10^100（最多 4000 位）。", "請輸入整數：數字、1e100 或 10^100（最多 4000 位）。", "Zadejte celé číslo: číslice, 1e100 nebo 10^100 (nejvýše 4000 číslic).", "Indtast et helt tal: cifre, 1e100 eller 10^100 (op til 4000 cifre).", "Voer een geheel getal in: cijfers, 1e100 of 10^100 (maximaal 4000 cijfers).", "Enter a whole number: digits, 1e100 or 10^100 (up to 4000 digits).", "Anna kokonaisluku: numeroita, 1e100 tai 10^100 (enintään 4000 numeroa).", "Saisissez un nombre entier : chiffres, 1e100 ou 10^100 (jusqu’à 4000 chiffres).", "Geben Sie eine ganze Zahl ein: Ziffern, 1e100 oder 10^100 (bis zu 4000 Stellen).", "Εισαγάγετε έναν ακέραιο: ψηφία, 1e100 ή 10^100 (έως 4000 ψηφία).", "Adjon meg egy egész számot: számjegyek, 1e100 vagy 10^100 (legfeljebb 4000 számjegy).", "Masukkan bilangan bulat: angka, 1e100 atau 10^100 (maksimal 4000 digit).", "Inserisci un numero intero: cifre, 1e100 o 10^100 (fino a 4000 cifre).", "整数を入力してください：数字、1e100、または 10^100（4000桁まで）。", "정수를 입력하세요: 숫자, 1e100 또는 10^100 (최대 4000자리).", "Skriv inn et helt tall: sifre, 1e100 eller 10^100 (opptil 4000 sifre).", "Wpisz liczbę całkowitą: cyfry, 1e100 lub 10^100 (do 4000 cyfr).", "Introduza um número inteiro: dígitos, 1e100 ou 10^100 (até 4000 dígitos).", "Digite um número inteiro: dígitos, 1e100 ou 10^100 (até 4000 dígitos).", "Introduceți un număr întreg: cifre, 1e100 sau 10^100 (până la 4000 de cifre).", "Введите целое число: цифры, 1e100 или 10^100 (до 4000 цифр).", "Introduce un número entero: cifras, 1e100 o 10^100 (hasta 4000 cifras).", "Ingresa un número entero: cifras, 1e100 o 10^100 (hasta 4000 cifras).", "Ange ett heltal: siffror, 1e100 eller 10^100 (upp till 4000 siffror).", "ป้อนจำนวนเต็ม: ตัวเลข 1e100 หรือ 10^100 (สูงสุด 4000 หลัก)", "Bir tam sayı girin: rakamlar, 1e100 veya 10^100 (en çok 4000 basamak).", "Введіть ціле число: цифри, 1e100 або 10^100 (до 4000 цифр).", "Nhập một số nguyên: chữ số, 1e100 hoặc 10^100 (tối đa 4000 chữ số)."],
+    ndRandom: ["Случайно число", "生成随机数", "產生隨機數", "Náhodné číslo", "Tilfældigt tal", "Willekeurig getal", "Generate random number", "Satunnaisluku", "Nombre aléatoire", "Zufallszahl erzeugen", "Τυχαίος αριθμός", "Véletlen szám", "Angka acak", "Numero casuale", "ランダムな数値", "무작위 숫자 생성", "Tilfeldig tall", "Losowa liczba", "Gerar número aleatório", "Gerar número aleatório", "Număr aleatoriu", "Случайное число", "Generar número aleatorio", "Generar número aleatorio", "Slumpmässigt tal", "สุ่มตัวเลข", "Rastgele sayı üret", "Випадкове число", "Tạo số ngẫu nhiên"],
+    ndResetPreview: ["Нулиране на прегледа", "重置预览", "重設預覽", "Obnovit náhled", "Nulstil forhåndsvisning", "Voorbeeld resetten", "Reset preview", "Palauta esikatselu", "Réinitialiser l’aperçu", "Vorschau zurücksetzen", "Επαναφορά προεπισκόπησης", "Előnézet visszaállítása", "Atur ulang pratinjau", "Reimposta anteprima", "プレビューをリセット", "미리보기 초기화", "Tilbakestill forhåndsvisning", "Resetuj podgląd", "Repor pré-visualização", "Redefinir prévia", "Resetează previzualizarea", "Сбросить предпросмотр", "Restablecer vista previa", "Restablecer vista previa", "Återställ förhandsvisning", "รีเซ็ตตัวอย่าง", "Önizlemeyi sıfırla", "Скинути попередній перегляд", "Đặt lại bản xem trước"],
+    ndRemember: ["Запомняне на генерираното число", "记住生成的数字", "記住產生的數字", "Pamatovat si vygenerované číslo", "Husk det genererede tal", "Gegenereerd getal onthouden", "Remember generated number", "Muista luotu luku", "Mémoriser le nombre généré", "Erzeugte Zahl merken", "Απομνημόνευση του αριθμού", "Generált szám megjegyzése", "Ingat angka yang dibuat", "Ricorda il numero generato", "生成した数値を記憶", "생성한 숫자 기억", "Husk det genererte tallet", "Zapamiętaj wygenerowaną liczbę", "Memorizar o número gerado", "Lembrar o número gerado", "Reține numărul generat", "Запоминать сгенерированное число", "Recordar el número generado", "Recordar el número generado", "Kom ihåg genererat tal", "จดจำตัวเลขที่สุ่มได้", "Üretilen sayıyı hatırla", "Запам’ятовувати згенероване число", "Ghi nhớ số đã tạo"],
+    ndRememberNote: ["Запазва генерираната стойност след презареждане. Само за показване: не засяга реалната ви статистика.", "刷新后保留生成的数值。仅用于显示：不会影响您的真实统计数据。", "重新整理後保留產生的數值。僅用於顯示：不會影響您的真實統計資料。", "Zachová vygenerovanou hodnotu i po obnovení stránky. Jen pro zobrazení: skutečné statistiky se nemění.", "Beholder den genererede værdi efter genindlæsning. Kun til visning: din rigtige statistik påvirkes aldrig.", "Bewaart de gegenereerde waarde na herladen. Alleen ter weergave: je echte statistieken worden nooit aangepast.", "Keeps the generated value after reloads. Display only: never applied to your real statistics.", "Säilyttää luodun arvon sivun latauksen jälkeen. Vain näyttöön: ei koskaan vaikuta todellisiin tilastoihisi.", "Conserve la valeur générée après un rechargement. Affichage seulement : jamais appliqué à vos vraies statistiques.", "Behält den erzeugten Wert nach dem Neuladen. Nur zur Anzeige: wird nie auf Ihre echten Statistiken angewendet.", "Διατηρεί την τιμή μετά από επαναφόρτωση. Μόνο για εμφάνιση: δεν εφαρμόζεται ποτέ στα πραγματικά σας στατιστικά.", "Újratöltés után is megőrzi a generált értéket. Csak megjelenítésre szolgál: a valódi statisztikáit nem érinti.", "Menyimpan nilai yang dibuat setelah dimuat ulang. Hanya tampilan: tidak pernah diterapkan ke statistik asli Anda.", "Mantiene il valore generato dopo il ricaricamento. Solo visualizzazione: mai applicato alle tue statistiche reali.", "再読み込み後も生成した値を保持します。表示専用で、実際の統計には反映されません。", "새로고침 후에도 생성한 값을 유지합니다. 표시 전용이며 실제 통계에는 적용되지 않습니다.", "Beholder den genererte verdien etter omlasting. Kun for visning: brukes aldri på din ekte statistikk.", "Zachowuje wygenerowaną wartość po odświeżeniu. Tylko do wyświetlania: nigdy nie zmienia prawdziwych statystyk.", "Mantém o valor gerado após recarregar. Apenas para apresentação: nunca é aplicado às suas estatísticas reais.", "Mantém o valor gerado após recarregar. Apenas para exibição: nunca é aplicado às suas estatísticas reais.", "Păstrează valoarea generată după reîncărcare. Doar pentru afișare: nu se aplică niciodată statisticilor reale.", "Сохраняет сгенерированное число после перезагрузки. Только для показа: на вашу реальную статистику не влияет.", "Conserva el valor generado tras recargar. Solo para mostrar: nunca se aplica a tus estadísticas reales.", "Conserva el valor generado tras recargar. Solo para mostrar: nunca se aplica a tus estadísticas reales.", "Behåller det genererade värdet efter omladdning. Endast för visning: används aldrig på din riktiga statistik.", "เก็บค่าที่สุ่มไว้หลังรีโหลด ใช้แสดงผลเท่านั้น ไม่มีผลกับสถิติจริงของคุณ", "Yeniden yüklemeden sonra üretilen değeri korur. Yalnızca görüntüleme içindir: gerçek istatistiklerinize uygulanmaz.", "Зберігає згенероване число після перезавантаження. Лише для показу: на вашу реальну статистику не впливає.", "Giữ giá trị đã tạo sau khi tải lại. Chỉ để hiển thị: không bao giờ áp dụng cho thống kê thật của bạn."],
+    ndExact: ["Точна стойност", "精确值", "精確值", "Přesná hodnota", "Nøjagtig værdi", "Exacte waarde", "Exact value", "Tarkka arvo", "Valeur exacte", "Genauer Wert", "Ακριβής τιμή", "Pontos érték", "Nilai persis", "Valore esatto", "正確な値", "정확한 값", "Nøyaktig verdi", "Dokładna wartość", "Valor exato", "Valor exato", "Valoare exactă", "Точное значение", "Valor exacto", "Valor exacto", "Exakt värde", "ค่าที่แน่นอน", "Kesin değer", "Точне значення", "Giá trị chính xác"],
+    ndExamples: ["Примери по големина", "按量级示例", "依量級範例", "Příklady podle velikosti", "Eksempler efter størrelse", "Voorbeelden per grootte", "Examples by size", "Esimerkkejä suuruusluokittain", "Exemples par ordre de grandeur", "Beispiele nach Größe", "Παραδείγματα ανά μέγεθος", "Példák méret szerint", "Contoh menurut ukuran", "Esempi per grandezza", "桁数別の例", "크기별 예시", "Eksempler etter størrelse", "Przykłady według wielkości", "Exemplos por dimensão", "Exemplos por tamanho", "Exemple după mărime", "Примеры по размеру", "Ejemplos por tamaño", "Ejemplos por tamaño", "Exempel efter storlek", "ตัวอย่างตามขนาด", "Boyuta göre örnekler", "Приклади за розміром", "Ví dụ theo cỡ"],
+    ndCompareLangs: ["Сравнение на езици", "比较语言", "比較語言", "Porovnat jazyky", "Sammenlign sprog", "Talen vergelijken", "Compare languages", "Vertaile kieliä", "Comparer les langues", "Sprachen vergleichen", "Σύγκριση γλωσσών", "Nyelvek összehasonlítása", "Bandingkan bahasa", "Confronta le lingue", "言語を比較", "언어 비교", "Sammenlign språk", "Porównaj języki", "Comparar idiomas", "Comparar idiomas", "Compară limbile", "Сравнить языки", "Comparar idiomas", "Comparar idiomas", "Jämför språk", "เปรียบเทียบภาษา", "Dilleri karşılaştır", "Порівняти мови", "So sánh ngôn ngữ"],
+    ndAddLang: ["Добавяне на език…", "添加语言…", "新增語言…", "Přidat jazyk…", "Tilføj sprog…", "Taal toevoegen…", "Add language…", "Lisää kieli…", "Ajouter une langue…", "Sprache hinzufügen…", "Προσθήκη γλώσσας…", "Nyelv hozzáadása…", "Tambah bahasa…", "Aggiungi lingua…", "言語を追加…", "언어 추가…", "Legg til språk…", "Dodaj język…", "Adicionar idioma…", "Adicionar idioma…", "Adaugă limbă…", "Добавить язык…", "Añadir idioma…", "Agregar idioma…", "Lägg till språk…", "เพิ่มภาษา…", "Dil ekle…", "Додати мову…", "Thêm ngôn ngữ…"],
+    ndRemove: ["Премахни", "移除", "移除", "Odebrat", "Fjern", "Verwijderen", "Remove", "Poista", "Retirer", "Entfernen", "Αφαίρεση", "Eltávolítás", "Hapus", "Rimuovi", "削除", "제거", "Fjern", "Usuń", "Remover", "Remover", "Elimină", "Убрать", "Quitar", "Quitar", "Ta bort", "นำออก", "Kaldır", "Прибрати", "Bỏ"],
+    ndCompareFormats: ["Сравнение на формати", "比较格式", "比較格式", "Porovnat formáty", "Sammenlign formater", "Indelingen vergelijken", "Compare formats", "Vertaile muotoja", "Comparer les formats", "Formate vergleichen", "Σύγκριση μορφών", "Formátumok összehasonlítása", "Bandingkan format", "Confronta i formati", "形式を比較", "형식 비교", "Sammenlign formater", "Porównaj formaty", "Comparar formatos", "Comparar formatos", "Compară formatele", "Сравнить форматы", "Comparar formatos", "Comparar formatos", "Jämför format", "เปรียบเทียบรูปแบบ", "Biçimleri karşılaştır", "Порівняти формати", "So sánh định dạng"],
+    ndAdvanced: ["Допълнително", "高级", "進階", "Rozšířené", "Avanceret", "Geavanceerd", "Advanced", "Lisäasetukset", "Avancé", "Erweitert", "Για προχωρημένους", "Speciális", "Lanjutan", "Avanzate", "詳細設定", "고급", "Avansert", "Zaawansowane", "Avançadas", "Avançadas", "Avansat", "Дополнительно", "Avanzado", "Avanzado", "Avancerat", "ขั้นสูง", "Gelişmiş", "Додатково", "Nâng cao"],
+    ndSeparator: ["Разделител на хилядите", "千位分隔符", "千位分隔符號", "Oddělovač tisíců", "Tusindtalsseparator", "Duizendtalscheiding", "Thousands separator", "Tuhaterotin", "Séparateur de milliers", "Tausendertrennzeichen", "Διαχωριστικό χιλιάδων", "Ezreselválasztó", "Pemisah ribuan", "Separatore delle migliaia", "桁区切り", "천 단위 구분 기호", "Tusenskilletegn", "Separator tysięcy", "Separador de milhares", "Separador de milhares", "Separator de mii", "Разделитель тысяч", "Separador de miles", "Separador de miles", "Tusentalsavgränsare", "ตัวคั่นหลักพัน", "Binlik ayracı", "Роздільник тисяч", "Dấu phân cách hàng nghìn"],
+    ndSepAuto: ["Автоматично", "自动", "自動", "Automaticky", "Automatisk", "Automatisch", "Automatic", "Automaattinen", "Automatique", "Automatisch", "Αυτόματα", "Automatikus", "Otomatis", "Automatico", "自動", "자동", "Automatisk", "Automatycznie", "Automático", "Automático", "Automat", "Автоматически", "Automático", "Automático", "Automatiskt", "อัตโนมัติ", "Otomatik", "Автоматично", "Tự động"],
+    ndSepComma: ["Запетая", "逗号", "逗號", "Čárka", "Komma", "Komma", "Comma", "Pilkku", "Virgule", "Komma", "Κόμμα", "Vessző", "Koma", "Virgola", "カンマ", "쉼표", "Komma", "Przecinek", "Vírgula", "Vírgula", "Virgulă", "Запятая", "Coma", "Coma", "Komma", "จุลภาค", "Virgül", "Кома", "Dấu phẩy"],
+    ndSepPeriod: ["Точка", "句点", "句點", "Tečka", "Punktum", "Punt", "Period", "Piste", "Point", "Punkt", "Τελεία", "Pont", "Titik", "Punto", "ピリオド", "마침표", "Punktum", "Kropka", "Ponto", "Ponto", "Punct", "Точка", "Punto", "Punto", "Punkt", "จุด", "Nokta", "Крапка", "Dấu chấm"],
+    ndSepSpace: ["Интервал", "空格", "空格", "Mezera", "Mellemrum", "Spatie", "Space", "Välilyönti", "Espace", "Leerzeichen", "Κενό", "Szóköz", "Spasi", "Spazio", "スペース", "공백", "Mellomrom", "Spacja", "Espaço", "Espaço", "Spațiu", "Пробел", "Espacio", "Espacio", "Mellanslag", "ช่องว่าง", "Boşluk", "Пробіл", "Dấu cách"],
+    ndPrecision: ["Знаци след десетичната запетая", "小数位数", "小數位數", "Desetinná místa", "Decimaler", "Decimalen", "Decimal places", "Desimaalit", "Décimales", "Nachkommastellen", "Δεκαδικά ψηφία", "Tizedesjegyek", "Angka desimal", "Cifre decimali", "小数点以下の桁数", "소수 자릿수", "Desimaler", "Miejsca dziesiętne", "Casas decimais", "Casas decimais", "Zecimale", "Знаков после запятой", "Decimales", "Decimales", "Decimaler", "ตำแหน่งทศนิยม", "Ondalık basamak", "Знаків після коми", "Chữ số thập phân"],
+    ndPrecAuto: ["Авто", "自动", "自動", "Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "Auto", "Αυτόματα", "Auto", "Otomatis", "Auto", "自動", "자동", "Auto", "Auto", "Auto", "Auto", "Auto", "Авто", "Auto", "Auto", "Auto", "อัตโนมัติ", "Oto", "Авто", "Tự động"],
+    ndTrailing: ["Запазване на нулите накрая", "保留末尾的零", "保留末尾的零", "Zachovat koncové nuly", "Behold afsluttende nuller", "Eindnullen behouden", "Keep trailing zeros", "Säilytä loppunollat", "Conserver les zéros finaux", "Nachkomma-Nullen behalten", "Διατήρηση μηδενικών στο τέλος", "Záró nullák megtartása", "Pertahankan nol di belakang", "Mantieni gli zeri finali", "末尾のゼロを残す", "끝자리 0 유지", "Behold etterfølgende nuller", "Zachowaj zera na końcu", "Manter zeros finais", "Manter zeros à direita", "Păstrează zerourile finale", "Сохранять нули в конце", "Conservar ceros finales", "Conservar ceros finales", "Behåll avslutande nollor", "คงเลขศูนย์ท้ายไว้", "Sondaki sıfırları koru", "Зберігати нулі в кінці", "Giữ các số 0 ở cuối"],
+    ndPrecNote: ["Използва се при съкратен, с думи и научен формат. Стандартният и с разделители показват цели числа.", "用于紧凑、完整名称和科学计数格式。标准和分隔符格式显示整数。", "用於精簡、完整名稱和科學記號格式。標準和分隔符號格式顯示整數。", "Používá se u zkráceného, slovního a vědeckého formátu. Standardní a s oddělovači zobrazují celá čísla.", "Bruges af kompakt, fulde navne og videnskabelig. Standard og skilletegn viser hele tal.", "Gebruikt door compact, voluit en wetenschappelijk. Standaard en scheidingstekens tonen hele getallen.", "Used by compact, full names and scientific. Standard and separators show whole numbers.", "Käytössä tiiviissä, nimi- ja tieteellisessä muodossa. Vakio ja erottimet näyttävät kokonaisluvut.", "Utilisé par compact, noms complets et scientifique. Standard et séparateurs affichent des nombres entiers.", "Wird bei kompakt, ausgeschrieben und wissenschaftlich verwendet. Standard und Trennzeichen zeigen ganze Zahlen.", "Χρησιμοποιείται στο συμπαγές, στα πλήρη ονόματα και στο επιστημονικό. Το τυπικό και τα διαχωριστικά δείχνουν ακέραιους.", "A tömör, a szavakkal írt és a tudományos formátum használja. A normál és az elválasztós egész számokat mutat.", "Dipakai oleh format ringkas, nama lengkap, dan ilmiah. Standar dan pemisah menampilkan bilangan bulat.", "Usato da compatto, nomi estesi e scientifico. Standard e separatori mostrano numeri interi.", "短縮・名称表記・指数表記で使われます。標準と区切り文字は整数を表示します。", "축약, 전체 이름, 과학적 표기에서 사용됩니다. 표준과 구분 기호는 정수를 표시합니다.", "Brukes av kompakt, fulle navn og vitenskapelig. Standard og skilletegn viser hele tall.", "Używane w formacie skróconym, słownym i naukowym. Standardowy i z separatorami pokazują liczby całkowite.", "Usado pelo compacto, nomes completos e científico. O padrão e os separadores mostram números inteiros.", "Usado pelo compacto, nomes completos e científico. O padrão e os separadores mostram números inteiros.", "Folosit de compact, nume complete și științific. Standard și separatori afișează numere întregi.", "Используется в сокращённом, словесном и научном форматах. Стандартный и с разделителями показывают целые числа.", "Lo usan compacto, nombres completos y científico. Estándar y separadores muestran números enteros.", "Lo usan compacto, nombres completos y científico. Estándar y separadores muestran números enteros.", "Används av kompakt, fulla namn och vetenskaplig. Standard och avgränsare visar heltal.", "ใช้กับแบบย่อ ชื่อเต็ม และแบบวิทยาศาสตร์ แบบมาตรฐานและตัวคั่นแสดงจำนวนเต็ม", "Kısaltılmış, tam adlar ve bilimsel biçimlerde kullanılır. Standart ve ayraçlı biçimler tam sayı gösterir.", "Використовується в скороченому, словесному та науковому форматах. Стандартний і з роздільниками показують цілі числа.", "Dùng cho dạng rút gọn, tên đầy đủ và khoa học. Dạng tiêu chuẩn và dấu phân cách hiển thị số nguyên."],
+    ndSciStyle: ["Вид на научния запис", "科学计数样式", "科學記號樣式", "Styl vědeckého zápisu", "Videnskabelig stil", "Wetenschappelijke notatie", "Scientific style", "Tieteellinen esitystapa", "Style scientifique", "Wissenschaftliche Schreibweise", "Στυλ επιστημονικής γραφής", "Tudományos írásmód", "Gaya notasi ilmiah", "Stile scientifico", "指数表記のスタイル", "과학적 표기 스타일", "Vitenskapelig stil", "Styl zapisu naukowego", "Estilo científico", "Estilo científico", "Stil științific", "Вид научной записи", "Estilo científico", "Estilo científico", "Vetenskaplig stil", "รูปแบบวิทยาศาสตร์", "Bilimsel gösterim", "Вигляд наукового запису", "Kiểu ký hiệu khoa học"],
+    ndHover: ["Показване на точната стойност при посочване", "悬停时显示精确值", "懸停時顯示精確值", "Zobrazit přesnou hodnotu při najetí myší", "Vis nøjagtig værdi ved hover", "Exacte waarde tonen bij aanwijzen", "Show exact value on hover", "Näytä tarkka arvo osoitettaessa", "Afficher la valeur exacte au survol", "Genauen Wert beim Darüberfahren anzeigen", "Εμφάνιση ακριβούς τιμής με το ποντίκι", "Pontos érték mutatása rámutatáskor", "Tampilkan nilai persis saat diarahkan", "Mostra il valore esatto al passaggio del mouse", "ホバーで正確な値を表示", "마우스를 올리면 정확한 값 표시", "Vis nøyaktig verdi ved hover", "Pokazuj dokładną wartość po najechaniu", "Mostrar o valor exato ao passar o rato", "Mostrar o valor exato ao passar o mouse", "Arată valoarea exactă la trecerea cursorului", "Показывать точное значение при наведении", "Mostrar el valor exacto al pasar el ratón", "Mostrar el valor exacto al pasar el mouse", "Visa exakt värde vid hovring", "แสดงค่าที่แน่นอนเมื่อวางเมาส์", "Üzerine gelince kesin değeri göster", "Показувати точне значення при наведенні", "Hiện giá trị chính xác khi di chuột"],
+    ndScope: ["Прилагане към", "应用范围", "套用範圍", "Použít na", "Anvend på", "Toepassen op", "Apply to", "Käytä kohteisiin", "Appliquer à", "Anwenden auf", "Εφαρμογή σε", "Alkalmazás", "Terapkan ke", "Applica a", "適用対象", "적용 대상", "Bruk på", "Zastosuj do", "Aplicar a", "Aplicar a", "Aplică la", "Применять к", "Aplicar a", "Aplicar a", "Tillämpa på", "ใช้กับ", "Uygulanacak yer", "Застосовувати до", "Áp dụng cho"],
+    ndScopeStats: ["Статистика", "统计数据", "統計資料", "Statistiky", "Statistik", "Statistieken", "Statistics", "Tilastot", "Statistiques", "Statistiken", "Στατιστικά", "Statisztikák", "Statistik", "Statistiche", "統計", "통계", "Statistikk", "Statystyki", "Estatísticas", "Estatísticas", "Statistici", "Статистике", "Estadísticas", "Estadísticas", "Statistik", "สถิติ", "İstatistikler", "Статистики", "Thống kê"],
+    ndScopeAll: ["Всички подходящи числа", "所有适用的数字", "所有適用的數字", "Všechna vhodná čísla", "Alle egnede tal", "Alle geschikte getallen", "All eligible numbers", "Kaikki soveltuvat luvut", "Tous les nombres éligibles", "Alle geeigneten Zahlen", "Όλοι οι κατάλληλοι αριθμοί", "Minden megfelelő szám", "Semua angka yang memenuhi syarat", "Tutti i numeri idonei", "対象となるすべての数値", "해당하는 모든 숫자", "Alle aktuelle tall", "Wszystkie odpowiednie liczby", "Todos os números elegíveis", "Todos os números elegíveis", "Toate numerele eligibile", "Всем подходящим числам", "Todos los números aplicables", "Todos los números aplicables", "Alla lämpliga tal", "ตัวเลขที่เข้าเงื่อนไขทั้งหมด", "Uygun tüm sayılar", "Усіх придатних чисел", "Tất cả số phù hợp"],
+    ndScopeNote: ["Идентификатори, дати, версии и връзки никога не се променят.", "ID、日期、版本号和链接永远不会被改动。", "ID、日期、版本號和連結永遠不會被改動。", "Identifikátory, data, verze a odkazy se nikdy nemění.", "ID'er, datoer, versioner og links ændres aldrig.", "ID's, datums, versies en links worden nooit aangepast.", "IDs, dates, versions and links are never touched.", "Tunnuksia, päivämääriä, versioita ja linkkejä ei koskaan muuteta.", "Les identifiants, dates, versions et liens ne sont jamais modifiés.", "IDs, Datumsangaben, Versionen und Links werden nie verändert.", "Αναγνωριστικά, ημερομηνίες, εκδόσεις και σύνδεσμοι δεν αλλάζουν ποτέ.", "Az azonosítókat, dátumokat, verziókat és hivatkozásokat sosem módosítjuk.", "ID, tanggal, versi, dan tautan tidak pernah diubah.", "ID, date, versioni e link non vengono mai modificati.", "ID、日付、バージョン、リンクは一切変更されません。", "ID, 날짜, 버전, 링크는 절대 변경되지 않습니다.", "ID-er, datoer, versjoner og lenker endres aldri.", "Identyfikatory, daty, wersje i linki nigdy nie są zmieniane.", "Identificadores, datas, versões e ligações nunca são alterados.", "IDs, datas, versões e links nunca são alterados.", "ID-urile, datele, versiunile și linkurile nu sunt modificate niciodată.", "Идентификаторы, даты, версии и ссылки не затрагиваются никогда.", "Los identificadores, fechas, versiones y enlaces nunca se modifican.", "Los identificadores, fechas, versiones y enlaces nunca se modifican.", "ID:n, datum, versioner och länkar ändras aldrig.", "ไอดี วันที่ เวอร์ชัน และลิงก์จะไม่ถูกแตะต้องเลย", "Kimlikler, tarihler, sürümler ve bağlantılar asla değiştirilmez.", "Ідентифікатори, дати, версії та посилання не змінюються ніколи.", "ID, ngày, phiên bản và liên kết không bao giờ bị đụng tới."],
+    ndExclude: ["Да не се променят", "排除项", "排除項目", "Nepoužívat u", "Spring over", "Overslaan", "Skip these", "Ohita nämä", "Ne pas toucher", "Auslassen", "Εξαίρεση", "Kihagyandó", "Lewati ini", "Escludi", "対象外にする", "제외 항목", "Hopp over disse", "Pomiń", "Excluir", "Ignorar", "Omite", "Не трогать", "Omitir", "Omitir", "Hoppa över", "ข้ามรายการเหล่านี้", "Şunları atla", "Не чіпати", "Bỏ qua"],
+    ndExHeader: ["Брояч в заглавната лента", "页眉计数器", "頁首計數器", "Počítadlo v záhlaví", "Tæller i sidehovedet", "Teller in de koptekst", "Header counter", "Ylätunnisteen laskuri", "Compteur de l’en-tête", "Zähler in der Kopfzeile", "Μετρητής κεφαλίδας", "Fejléc számlálója", "Penghitung di header", "Contatore nell’intestazione", "ヘッダーのカウンター", "머리글 카운터", "Teller i toppteksten", "Licznik w nagłówku", "Contador do cabeçalho", "Contador do cabeçalho", "Contorul din antet", "Счётчик в шапке", "Contador del encabezado", "Contador del encabezado", "Räknare i sidhuvudet", "ตัวนับที่ส่วนหัว", "Üst bilgi sayacı", "Лічильник у шапці", "Bộ đếm ở đầu trang"],
+    ndExPanel: ["Брояч в панела за преглед", "审核面板计数器", "審核面板計數器", "Počítadlo v panelu hodnocení", "Tæller i bedømmelsespanelet", "Teller in het beoordelingspaneel", "Review panel counter", "Arviointipaneelin laskuri", "Compteur du panneau d’évaluation", "Zähler im Bewertungsbereich", "Μετρητής πίνακα αξιολόγησης", "Értékelőpanel számlálója", "Penghitung di panel tinjauan", "Contatore nel pannello di verifica", "レビューパネルのカウンター", "검토 패널 카운터", "Teller i vurderingspanelet", "Licznik w panelu oceny", "Contador do painel de avaliação", "Contador do painel de avaliação", "Contorul din panoul de evaluare", "Счётчик в панели проверки", "Contador del panel de revisión", "Contador del panel de revisión", "Räknare i granskningspanelen", "ตัวนับในแผงตรวจสอบ", "İnceleme paneli sayacı", "Лічильник у панелі перевірки", "Bộ đếm ở bảng đánh giá"],
+    ndExHistory: ["Броячи на историята", "历史记录计数", "歷史記錄計數", "Počty v historii", "Historiktællere", "Geschiedenistellers", "History counts", "Historian määrät", "Compteurs de l’historique", "Verlaufszähler", "Μετρητές ιστορικού", "Előzményszámlálók", "Hitungan riwayat", "Conteggi della cronologia", "履歴のカウント", "기록 카운트", "Historikktellere", "Liczniki historii", "Contagens do histórico", "Contagens do histórico", "Contoarele istoricului", "Счётчики истории", "Contadores del historial", "Contadores del historial", "Historikräknare", "ตัวนับประวัติ", "Geçmiş sayıları", "Лічильники історії", "Số đếm lịch sử"],
+    ndSiteLang: ["Език на страницата за числата", "数字使用页面语言", "數字使用頁面語言", "Jazyk stránky pro čísla", "Brug sidens sprog til tal", "Paginataal voor getallen gebruiken", "Use the page's language for numbers", "Käytä sivun kieltä luvuissa", "Utiliser la langue de la page pour les nombres", "Seitensprache für Zahlen verwenden", "Χρήση γλώσσας σελίδας για αριθμούς", "Az oldal nyelvének használata a számokhoz", "Gunakan bahasa halaman untuk angka", "Usa la lingua della pagina per i numeri", "数値にページの言語を使う", "숫자에 페이지 언어 사용", "Bruk sidens språk for tall", "Używaj języka strony dla liczb", "Usar o idioma da página nos números", "Usar o idioma da página nos números", "Folosește limba paginii pentru numere", "Язык страницы для чисел", "Usar el idioma de la página para los números", "Usar el idioma de la página para los números", "Använd sidans språk för tal", "ใช้ภาษาของหน้าเว็บกับตัวเลข", "Sayılar için sayfanın dilini kullan", "Мова сторінки для чисел", "Dùng ngôn ngữ của trang cho số"],
+    ndSiteLangNote: ["Следва езика, на който е показана страницата, вместо езика на DemoScope.", "跟随页面显示的语言，而不是 DemoScope 的语言。", "跟隨頁面顯示的語言，而不是 DemoScope 的語言。", "Řídí se jazykem, ve kterém se stránka zobrazuje, ne jazykem DemoScope.", "Følger det sprog, siden vises på, i stedet for DemoScopes sprog.", "Volgt de taal waarin de pagina wordt getoond in plaats van de taal van DemoScope.", "Follow the language the page is shown in instead of DemoScope's language.", "Seuraa sivun näyttökieltä DemoScopen kielen sijaan.", "Suit la langue d’affichage de la page plutôt que celle de DemoScope.", "Folgt der Sprache, in der die Seite angezeigt wird, statt der Sprache von DemoScope.", "Ακολουθεί τη γλώσσα της σελίδας αντί για τη γλώσσα του DemoScope.", "Az oldal megjelenítési nyelvét követi a DemoScope nyelve helyett.", "Mengikuti bahasa tampilan halaman, bukan bahasa DemoScope.", "Segue la lingua in cui è mostrata la pagina invece di quella di DemoScope.", "DemoScope の言語ではなく、ページが表示されている言語に合わせます。", "DemoScope 언어 대신 페이지가 표시되는 언어를 따릅니다.", "Følger språket siden vises på i stedet for DemoScopes språk.", "Podąża za językiem wyświetlania strony zamiast językiem DemoScope.", "Segue o idioma em que a página é apresentada, em vez do idioma do DemoScope.", "Segue o idioma em que a página é exibida, em vez do idioma do DemoScope.", "Urmează limba în care este afișată pagina, nu limba DemoScope.", "Следовать языку, на котором показана страница, а не языку DemoScope.", "Sigue el idioma en que se muestra la página en lugar del de DemoScope.", "Sigue el idioma en que se muestra la página en lugar del de DemoScope.", "Följer språket sidan visas på i stället för DemoScopes språk.", "ใช้ภาษาที่หน้าเว็บแสดงอยู่แทนภาษาของ DemoScope", "DemoScope dili yerine sayfanın gösterildiği dili izler.", "Слідувати мові, якою показано сторінку, а не мові DemoScope.", "Theo ngôn ngữ mà trang đang hiển thị thay vì ngôn ngữ của DemoScope."],
+    ndGiants: ["Показване на изключително големи стойности", "显示超大数值", "顯示超大數值", "Zobrazit výjimečně velké hodnoty", "Vis usædvanligt store værdier", "Uitzonderlijk grote waarden tonen", "Show exceptionally large values", "Näytä poikkeuksellisen suuret arvot", "Afficher les valeurs exceptionnellement grandes", "Außergewöhnlich große Werte anzeigen", "Εμφάνιση εξαιρετικά μεγάλων τιμών", "Kivételesen nagy értékek mutatása", "Tampilkan nilai yang sangat besar", "Mostra valori eccezionalmente grandi", "極めて大きな値を表示", "매우 큰 값 표시", "Vis usedvanlig store verdier", "Pokaż wyjątkowo duże wartości", "Mostrar valores excecionalmente grandes", "Mostrar valores excepcionalmente grandes", "Afișează valori excepțional de mari", "Показывать исключительно большие значения", "Mostrar valores excepcionalmente grandes", "Mostrar valores excepcionalmente grandes", "Visa exceptionellt stora värden", "แสดงค่าที่ใหญ่มากเป็นพิเศษ", "Çok büyük değerleri göster", "Показувати виняткові великі значення", "Hiện các giá trị cực lớn"],
+    ndGiantsNote: ["Особени математически величини, а не имена на разреди. Не се използват за реални броячи, а последните две не могат да се запишат с цифри.", "这些是特殊的数学量，不是数量级名称。它们不会用于真实计数，而且后两者无法用数字完整写出。", "這些是特殊的數學量，不是數量級名稱。它們不會用於真實計數，而且後兩者無法用數字完整寫出。", "Zvláštní matematické hodnoty, ne názvy řádů. Nikdy se nepoužívají pro skutečné počty a poslední dvě nelze zapsat číslicemi.", "Særlige matematiske værdier, ikke talnavne. De bruges aldrig til rigtige tællere, og de to sidste kan ikke skrives ud.", "Bijzondere wiskundige waarden, geen getalnamen. Ze worden nooit voor echte tellers gebruikt en de laatste twee kunnen niet worden uitgeschreven.", "Special mathematical values, not number names. They are never used for real counts, and the last two cannot be written out.", "Erityisiä matemaattisia arvoja, ei lukujen nimiä. Niitä ei koskaan käytetä todellisiin määriin, eikä kahta viimeistä voi kirjoittaa auki.", "Valeurs mathématiques particulières, pas des noms de nombres. Elles ne servent jamais pour de vrais compteurs, et les deux dernières ne peuvent pas s’écrire en entier.", "Besondere mathematische Werte, keine Zahlnamen. Sie werden nie für echte Zähler verwendet, und die letzten beiden lassen sich nicht ausschreiben.", "Ειδικές μαθηματικές τιμές, όχι ονόματα αριθμών. Δεν χρησιμοποιούνται ποτέ για πραγματικούς μετρητές και οι δύο τελευταίες δεν γράφονται ολόκληρες.", "Különleges matematikai értékek, nem számnevek. Valódi számlálókhoz sosem használjuk őket, az utolsó kettő pedig nem írható ki.", "Nilai matematika khusus, bukan nama bilangan. Tidak pernah dipakai untuk hitungan asli, dan dua yang terakhir tidak dapat ditulis lengkap.", "Valori matematici speciali, non nomi di numeri. Non vengono mai usati per i contatori reali e gli ultimi due non si possono scrivere per esteso.", "特別な数学上の値であり、桁の名称ではありません。実際のカウントには使われず、後の2つは数字で書き切れません。", "자릿수 이름이 아니라 특별한 수학적 값입니다. 실제 카운트에는 사용되지 않으며, 마지막 두 값은 전부 적을 수 없습니다.", "Spesielle matematiske verdier, ikke tallnavn. De brukes aldri til ekte tellere, og de to siste kan ikke skrives ut.", "Szczególne wartości matematyczne, a nie nazwy rzędów. Nigdy nie służą do prawdziwych liczników, a dwóch ostatnich nie da się zapisać w całości.", "Valores matemáticos especiais, não nomes de números. Nunca são usados em contagens reais e os dois últimos não se podem escrever por extenso.", "Valores matemáticos especiais, não nomes de números. Nunca são usados em contagens reais e os dois últimos não podem ser escritos por extenso.", "Valori matematice speciale, nu nume de numere. Nu sunt folosite niciodată pentru contoare reale, iar ultimele două nu pot fi scrise integral.", "Особые математические величины, а не названия порядков. Для реальных счётчиков они не используются, а последние две невозможно записать цифрами.", "Valores matemáticos especiales, no nombres de números. Nunca se usan en contadores reales y los dos últimos no se pueden escribir por completo.", "Valores matemáticos especiales, no nombres de números. Nunca se usan en contadores reales y los dos últimos no se pueden escribir por completo.", "Särskilda matematiska värden, inte talnamn. De används aldrig för riktiga räknare, och de två sista kan inte skrivas ut.", "ค่าทางคณิตศาสตร์พิเศษ ไม่ใช่ชื่อหลักตัวเลข ไม่เคยใช้กับตัวนับจริง และสองค่าหลังเขียนออกมาทั้งหมดไม่ได้", "Özel matematiksel değerlerdir, sayı adı değildir. Gerçek sayaçlar için asla kullanılmaz ve son ikisi tam olarak yazılamaz.", "Особливі математичні величини, а не назви порядків. Для реальних лічильників вони не використовуються, а останні дві неможливо записати цифрами.", "Các giá trị toán học đặc biệt, không phải tên hàng. Chúng không bao giờ dùng cho bộ đếm thật, và hai giá trị cuối không thể viết ra hết."],
+    ndGoogol: ["Гугол", "古高尔", "古高爾", "Googol", "Googol", "Googol", "Googol", "Googol", "Googol", "Googol", "Γκούγκολ", "Googol", "Googol", "Googol", "グーゴル", "구골", "Googol", "Googol", "Googol", "Googol", "Googol", "Гугол", "Gúgol", "Gúgol", "Googol", "กูกอล", "Googol", "Гугол", "Googol"],
+    ndGoogolplex: ["Гуголплекс", "古高尔普勒斯", "古高爾普勒斯", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Γκούγκολπλεξ", "Googolplex", "Googolplex", "Googolplex", "グーゴルプレックス", "구골플렉스", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Googolplex", "Гуголплекс", "Gúgolplex", "Gúgolplex", "Googolplex", "กูกอลเพล็กซ์", "Googolplex", "Гуголплекс", "Googolplex"],
+    ndGraham: ["Числото на Греъм", "葛立恒数", "葛立恆數", "Grahamovo číslo", "Grahams tal", "Getal van Graham", "Graham's number", "Grahamin luku", "Nombre de Graham", "Grahams Zahl", "Αριθμός του Γκράχαμ", "Graham-szám", "Bilangan Graham", "Numero di Graham", "グラハム数", "그레이엄 수", "Grahams tall", "Liczba Grahama", "Número de Graham", "Número de Graham", "Numărul lui Graham", "Число Грэма", "Número de Graham", "Número de Graham", "Grahams tal", "จำนวนของเกรแฮม", "Graham sayısı", "Число Грема", "Số Graham"],
+    ndAnim: ["Анимация в този прозорец", "为此窗口启用动画", "為此視窗啟用動畫", "Animace v tomto okně", "Animationer i dette vindue", "Animaties in dit venster", "Animate this window", "Animoi tämä ikkuna", "Animer cette fenêtre", "Dieses Fenster animieren", "Κινούμενα σχέδια σε αυτό το παράθυρο", "Animációk ebben az ablakban", "Animasikan jendela ini", "Anima questa finestra", "このウィンドウをアニメーションする", "이 창에 애니메이션 적용", "Animasjoner i dette vinduet", "Animacje w tym oknie", "Animar esta janela", "Animar esta janela", "Animații în această fereastră", "Анимация в этом окне", "Animar esta ventana", "Animar esta ventana", "Animera det här fönstret", "เปิดแอนิเมชันในหน้าต่างนี้", "Bu pencereyi canlandır", "Анімація в цьому вікні", "Hoạt ảnh trong cửa sổ này"],
+    ndAnimReduced: ["Системата ви иска намалено движение, затова анимациите остават изключени.", "您的系统要求减少动态效果，因此动画保持关闭。", "您的系統要求減少動態效果，因此動畫保持關閉。", "Váš systém žádá omezení pohybu, proto zůstávají animace vypnuté.", "Dit system beder om mindre bevægelse, så animationer forbliver slået fra.", "Je systeem vraagt om minder beweging, dus animaties blijven uit.", "Your system asks to reduce motion, so animations stay off.", "Järjestelmäsi pyytää vähentämään liikettä, joten animaatiot pysyvät pois päältä.", "Votre système demande de réduire les animations, elles restent donc désactivées.", "Ihr System verlangt weniger Bewegung, daher bleiben Animationen aus.", "Το σύστημά σας ζητά μείωση κίνησης, γι’ αυτό τα κινούμενα σχέδια μένουν ανενεργά.", "A rendszere csökkentett mozgást kér, ezért az animációk kikapcsolva maradnak.", "Sistem Anda meminta pengurangan gerakan, jadi animasi tetap mati.", "Il sistema chiede di ridurre i movimenti, quindi le animazioni restano disattivate.", "お使いのシステムが動きの軽減を求めているため、アニメーションはオフのままです。", "시스템에서 동작 줄이기를 요청했으므로 애니메이션은 꺼진 상태로 유지됩니다.", "Systemet ditt ber om redusert bevegelse, så animasjoner forblir av.", "System prosi o ograniczenie ruchu, więc animacje pozostają wyłączone.", "O seu sistema pede para reduzir o movimento, por isso as animações ficam desativadas.", "Seu sistema pede para reduzir o movimento, então as animações ficam desativadas.", "Sistemul dvs. cere reducerea mișcării, așa că animațiile rămân dezactivate.", "Система просит уменьшить анимацию, поэтому она остаётся выключенной.", "Tu sistema pide reducir el movimiento, así que las animaciones siguen desactivadas.", "Tu sistema pide reducir el movimiento, así que las animaciones siguen desactivadas.", "Ditt system ber om mindre rörelse, så animationer förblir av.", "ระบบของคุณขอให้ลดการเคลื่อนไหว แอนิเมชันจึงยังคงปิดอยู่", "Sisteminiz hareketin azaltılmasını istiyor, bu yüzden animasyonlar kapalı kalır.", "Система просить зменшити анімацію, тому вона залишається вимкненою.", "Hệ thống của bạn yêu cầu giảm chuyển động nên hoạt ảnh vẫn tắt."],
+    ndResetAll: ["Възстановяване на стандартите", "恢复默认设置", "還原預設值", "Obnovit výchozí", "Gendan standarder", "Standaardwaarden herstellen", "Restore defaults", "Palauta oletukset", "Rétablir les valeurs par défaut", "Standardwerte wiederherstellen", "Επαναφορά προεπιλογών", "Alapértékek visszaállítása", "Pulihkan default", "Ripristina predefiniti", "初期設定に戻す", "기본값 복원", "Gjenopprett standard", "Przywróć domyślne", "Repor predefinições", "Restaurar padrões", "Restabilește implicitele", "Вернуть по умолчанию", "Restablecer valores predeterminados", "Restablecer valores predeterminados", "Återställ standard", "คืนค่าเริ่มต้น", "Varsayılanları geri yükle", "Повернути типові", "Khôi phục mặc định"],
+    ndNoteCompact: ["Съкратеният запис стига до трилиони; по-големите стойности са в научен запис.", "紧凑格式最大支持到万亿级；更大的数值以科学计数法显示。", "精簡格式最大支援到兆級；更大的數值以科學記號顯示。", "Zkrácený zápis sahá do bilionů; větší hodnoty se zobrazí vědecky.", "Kompakt notation dækker op til billioner; større værdier vises videnskabeligt.", "Compacte notatie gaat tot biljoenen; grotere waarden worden wetenschappelijk getoond.", "Compact notation covers up to trillions; larger values use scientific notation.", "Tiivis esitys ulottuu biljooniin; suuremmat arvot näytetään tieteellisesti.", "La notation compacte va jusqu’aux billions ; les valeurs plus grandes s’affichent en notation scientifique.", "Die Kurzform reicht bis zu Billionen; größere Werte erscheinen wissenschaftlich.", "Η συμπαγής γραφή φτάνει έως τα τρισεκατομμύρια· μεγαλύτερες τιμές εμφανίζονται επιστημονικά.", "A tömör írásmód a billióig terjed; a nagyobb értékek tudományos alakban jelennek meg.", "Notasi ringkas mencakup hingga triliun; nilai yang lebih besar memakai notasi ilmiah.", "La notazione compatta arriva ai mille miliardi; i valori più grandi usano la notazione scientifica.", "短縮表記は兆まで対応します。それより大きい値は指数表記になります。", "축약 표기는 조 단위까지 지원하며, 더 큰 값은 과학적 표기로 표시됩니다.", "Kompakt notasjon dekker opp til billioner; større verdier vises vitenskapelig.", "Zapis skrócony obejmuje do bilionów; większe wartości są pokazywane naukowo.", "A notação compacta chega aos biliões; valores maiores usam notação científica.", "A notação compacta vai até trilhões; valores maiores usam notação científica.", "Notația compactă ajunge la trilioane; valorile mai mari folosesc notația științifică.", "Сокращённая запись работает до триллионов; большие значения показываются в научной записи.", "La notación compacta llega hasta billones; los valores mayores usan notación científica.", "La notación compacta llega hasta billones; los valores mayores usan notación científica.", "Kompakt notation täcker upp till biljoner; större värden visas vetenskapligt.", "รูปแบบย่อรองรับถึงล้านล้าน ค่าที่ใหญ่กว่านั้นจะแสดงแบบวิทยาศาสตร์", "Kısaltılmış gösterim trilyonlara kadar çıkar; daha büyük değerler bilimsel gösterimle yazılır.", "Скорочений запис працює до трильйонів; більші значення показуються в науковому записі.", "Dạng rút gọn hỗ trợ đến nghìn tỷ; giá trị lớn hơn dùng ký hiệu khoa học."],
+    ndNoteNames: ["Имената на разредите на този език идват от системните данни (до трилиони); по-големите стойности са в научен запис.", "该语言的数量级名称来自系统语言数据（最大到万亿级）；更大的数值以科学计数法显示。", "該語言的數量級名稱來自系統語言資料（最大到兆級）；更大的數值以科學記號顯示。", "Názvy řádů v tomto jazyce pocházejí ze systémových dat (do bilionů); větší hodnoty se zobrazí vědecky.", "Talnavne på dette sprog kommer fra systemets sprogdata (op til billioner); større værdier vises videnskabeligt.", "Getalnamen in deze taal komen uit de taalgegevens van het systeem (tot biljoenen); grotere waarden worden wetenschappelijk getoond.", "Full names in this language come from the system's locale data (up to trillions); larger values use scientific notation.", "Tämän kielen lukujen nimet tulevat järjestelmän kielitiedoista (biljooniin asti); suuremmat arvot näytetään tieteellisesti.", "Dans cette langue, les noms viennent des données de langue du système (jusqu’aux billions) ; les valeurs plus grandes passent en notation scientifique.", "Die Namen stammen in dieser Sprache aus den Systemdaten (bis zu Billionen); größere Werte erscheinen wissenschaftlich.", "Τα ονόματα σε αυτή τη γλώσσα προέρχονται από τα δεδομένα του συστήματος (έως τρισεκατομμύρια)· μεγαλύτερες τιμές εμφανίζονται επιστημονικά.", "Ezen a nyelven a nevek a rendszer nyelvi adataiból származnak (billióig); a nagyobb értékek tudományos alakban jelennek meg.", "Nama lengkap dalam bahasa ini berasal dari data bahasa sistem (hingga triliun); nilai yang lebih besar memakai notasi ilmiah.", "In questa lingua i nomi provengono dai dati del sistema (fino ai mille miliardi); i valori più grandi usano la notazione scientifica.", "この言語の名称はシステムの言語データによります（兆まで）。それより大きい値は指数表記になります。", "이 언어의 이름은 시스템 언어 데이터에서 가져오며(조 단위까지), 더 큰 값은 과학적 표기로 표시됩니다.", "Navnene på dette språket kommer fra systemets språkdata (opp til billioner); større verdier vises vitenskapelig.", "Nazwy w tym języku pochodzą z danych systemowych (do bilionów); większe wartości są pokazywane naukowo.", "Os nomes neste idioma vêm dos dados do sistema (até biliões); valores maiores usam notação científica.", "Os nomes neste idioma vêm dos dados do sistema (até trilhões); valores maiores usam notação científica.", "Numele în această limbă provin din datele sistemului (până la trilioane); valorile mai mari folosesc notația științifică.", "Названия порядков на этом языке берутся из системных данных (до триллионов); большие значения показываются в научной записи.", "En este idioma los nombres proceden de los datos del sistema (hasta billones); los valores mayores usan notación científica.", "En este idioma los nombres provienen de los datos del sistema (hasta billones); los valores mayores usan notación científica.", "Namnen på detta språk kommer från systemets språkdata (upp till biljoner); större värden visas vetenskapligt.", "ชื่อหลักตัวเลขในภาษานี้มาจากข้อมูลภาษาของระบบ (ถึงล้านล้าน) ค่าที่ใหญ่กว่านั้นจะแสดงแบบวิทยาศาสตร์", "Bu dildeki adlar sistemin dil verisinden gelir (trilyonlara kadar); daha büyük değerler bilimsel gösterimle yazılır.", "Назви порядків цією мовою беруться із системних даних (до трильйонів); більші значення показуються в науковому записі.", "Tên hàng trong ngôn ngữ này lấy từ dữ liệu của hệ thống (đến nghìn tỷ); giá trị lớn hơn dùng ký hiệu khoa học."],
+    ndNoteNoName: ["Този разред няма стандартно име, затова се използва научен запис.", "该数量级没有标准名称，因此使用科学计数法。", "該數量級沒有標準名稱，因此使用科學記號。", "Tento řád nemá standardní název, proto se použije vědecký zápis.", "Denne størrelsesorden har intet standardnavn, så videnskabelig notation bruges.", "Deze orde van grootte heeft geen standaardnaam, daarom wordt wetenschappelijke notatie gebruikt.", "This magnitude has no standard name, so scientific notation is used.", "Tällä suuruusluokalla ei ole vakiintunutta nimeä, joten käytetään tieteellistä esitystä.", "Cet ordre de grandeur n’a pas de nom standard ; la notation scientifique est donc utilisée.", "Für diese Größenordnung gibt es keinen Standardnamen, daher wird die wissenschaftliche Schreibweise verwendet.", "Αυτό το μέγεθος δεν έχει τυπικό όνομα, γι’ αυτό χρησιμοποιείται επιστημονική γραφή.", "Ennek a nagyságrendnek nincs szabványos neve, ezért tudományos alakot használunk.", "Orde besaran ini tidak punya nama standar, jadi dipakai notasi ilmiah.", "Questo ordine di grandezza non ha un nome standard, quindi si usa la notazione scientifica.", "この桁には標準的な名称がないため、指数表記を使います。", "이 자릿수에는 표준 이름이 없어 과학적 표기를 사용합니다.", "Denne størrelsesordenen har ikke noe standardnavn, så vitenskapelig notasjon brukes.", "Ten rząd wielkości nie ma standardowej nazwy, więc użyto zapisu naukowego.", "Esta ordem de grandeza não tem nome padrão, por isso usa-se notação científica.", "Esta ordem de grandeza não tem nome padrão, por isso usa-se notação científica.", "Acest ordin de mărime nu are un nume standard, așa că se folosește notația științifică.", "У этого порядка нет стандартного названия, поэтому используется научная запись.", "Este orden de magnitud no tiene un nombre estándar, así que se usa notación científica.", "Este orden de magnitud no tiene un nombre estándar, así que se usa notación científica.", "Den här storleksordningen har inget standardnamn, så vetenskaplig notation används.", "ขนาดนี้ไม่มีชื่อมาตรฐาน จึงใช้รูปแบบวิทยาศาสตร์", "Bu büyüklüğün standart bir adı yok, bu yüzden bilimsel gösterim kullanılır.", "У цього порядку немає стандартної назви, тому використовується науковий запис.", "Bậc độ lớn này không có tên chuẩn nên dùng ký hiệu khoa học."],
+  };
+  Object.assign(SETTINGS_TEXT_ROWS, NUMBER_TEXT_ROWS);
+
   function settingText(key) {
     const row = SETTINGS_TEXT_ROWS[key];
     const index = LOCALE_INDEX.indexOf(getActiveLocale());
@@ -454,7 +763,7 @@
   function getSettingsHistorySummary() {
     const store = readClipHistoryStore();
     const entries = collectHistoryReportRows(store);
-    const count = new Intl.NumberFormat(getActiveLocale()).format(entries.length);
+    const count = displayNumber(entries.length, "history");
     const latest = entries.reduce((max, entry) => Math.max(max, entry.ts), 0);
     return `${count} ${tr("historyCount")} · ${settingText("settingsHistoryLast")}: ${latest ? formatRelativeTime(latest) : "—"}`;
   }
@@ -992,7 +1301,7 @@
   // Resilience: isolated steps, lookups with fallbacks, a graceful "switch off"
   // when the page is unrecognizable, and a diagnostics report for bug reports.
   // ---------------------------------------------------------------------------
-  const SCRIPT_VERSION = "1.2.0";
+  const SCRIPT_VERSION = "1.3.0";
   const diag = { failures: [], disabled: "", originalSkeleton: "", events: [] };
 
   // Notable runtime events for the diagnostics report (kept short and capped).
@@ -1139,7 +1448,7 @@
   function buildDiagnosticsReport() {
     const lines = [];
     const add = (text = "") => lines.push(text);
-    const pathKind = /\/vacnet\/createinvite/.test(location.pathname) ? "invite" : /\/vacnet\/?$/.test(location.pathname) ? "welcome" : "review";
+    const pathKind = /\/vacnet\/createinvite/.test(location.pathname) ? "invite" : /^\/vacnet\/intro\/?$/.test(location.pathname) ? "intro" : /^\/vacnet\/join\/?$/.test(location.pathname) ? "join" : /^\/vacnet\/acceptinvite\/?$/.test(location.pathname) ? "acceptinvite" : /\/vacnet\/?$/.test(location.pathname) ? "welcome" : "review";
     const language = new URLSearchParams(location.search).get("l");
     const task = isCheatingMode() ? "single question (cheating)" : document.querySelector('input[name="aimassist"]') ? "classic (four questions)" : "unknown";
     add("DemoScope diagnostics");
@@ -1988,6 +2297,1368 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Number display
+  //
+  // One engine formats every number DemoScope is allowed to restyle. It is
+  // display-only: the website's value is kept (and restored when the feature is
+  // switched off), IDs / dates / versions / links are never passed through it,
+  // and integers of any size are handled as BigInt, never as Number.
+  // ---------------------------------------------------------------------------
+  const ND_STORAGE_KEY = "demoscopeNumberDisplay";
+  const ND_PROFILES_KEY = "demoscopeNumberProfiles";
+  const ND_PREVIEW_KEY = "demoscopeNumberPreview";
+  const ND_SAMPLE = "185434843";
+  const ND_MAX_DIGITS = 4000;
+  const ND_MODES = ["standard", "separators", "compact", "names", "scientific"];
+  const ND_SEPARATORS = ["auto", "comma", "period", "space"];
+  const ND_PRECISIONS = ["auto", "0", "1", "2", "3"];
+  const ND_PROFILE_FIELDS = ["mode", "separator", "precision", "trailingZeros", "sciStyle", "hover", "scope", "skip", "siteLang"];
+  const ND_DEFAULTS = {
+    enabled: false,
+    mode: "separators",
+    separator: "auto",
+    precision: "auto",
+    trailingZeros: false,
+    sciStyle: "e",
+    hover: true,
+    scope: "stats",
+    skip: { header: false, panel: false, history: false },
+    siteLang: false,
+    giants: false,
+    anim: true,
+    remember: false,
+    previewLang: "",
+    compareLangs: [],
+    compareModes: false,
+  };
+  const ND_BUILTIN_PROFILES = {
+    classic: { mode: "standard" },
+    readable: { mode: "separators" },
+    compact: { mode: "compact" },
+    names: { mode: "names" },
+  };
+
+  const ND_NBSP = "\u00a0";
+  const ND_SUPERSCRIPT = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "-": "⁻" };
+  const ND_COMPACT_LIMIT = 10n ** 15n; // compact / locale names are defined up to trillions
+  const ND_SEP_CHARS = { comma: ",", period: ".", space: ND_NBSP };
+
+  function ndClone(value) { return JSON.parse(JSON.stringify(value)); }
+
+  function ndSanitize(raw) {
+    const out = ndClone(ND_DEFAULTS);
+    const s = raw && typeof raw === "object" ? raw : {};
+    for (const key of ["enabled", "trailingZeros", "hover", "siteLang", "giants", "anim", "remember", "compareModes"]) {
+      if (typeof s[key] === "boolean") out[key] = s[key];
+    }
+    if (ND_MODES.includes(s.mode)) out.mode = s.mode;
+    if (ND_SEPARATORS.includes(s.separator)) out.separator = s.separator;
+    if (ND_PRECISIONS.includes(String(s.precision))) out.precision = String(s.precision);
+    if (s.sciStyle === "e" || s.sciStyle === "times") out.sciStyle = s.sciStyle;
+    if (s.scope === "stats" || s.scope === "all") out.scope = s.scope;
+    if (s.skip && typeof s.skip === "object") {
+      for (const key of Object.keys(out.skip)) if (typeof s.skip[key] === "boolean") out.skip[key] = s.skip[key];
+    }
+    const known = Object.values(SUPPORTED_LOCALES);
+    if (typeof s.previewLang === "string" && known.includes(s.previewLang)) out.previewLang = s.previewLang;
+    if (Array.isArray(s.compareLangs)) out.compareLangs = [...new Set(s.compareLangs.filter((l) => known.includes(l)))].slice(0, 4);
+    return out;
+  }
+
+  let ndCache = null;
+  const ndListeners = new Set();
+
+  function ndSettings() {
+    if (ndCache) return ndCache;
+    let raw = null;
+    try { raw = JSON.parse(readStorage(ND_STORAGE_KEY) || "null"); } catch { raw = null; }
+    ndCache = ndSanitize(raw);
+    return ndCache;
+  }
+
+  function ndUpdate(patch) {
+    const next = ndSanitize({ ...ndSettings(), ...patch });
+    ndCache = next;
+    writeStorage(ND_STORAGE_KEY, JSON.stringify(next));
+    for (const listener of ndListeners) listener(next);
+    return next;
+  }
+
+  function ndResetSettings() {
+    ndCache = null;
+    writeStorage(ND_STORAGE_KEY, null);
+    writeStorage(ND_PREVIEW_KEY, null);
+    writeStorage(ND_PROFILES_KEY, null);
+    const fresh = ndSettings();
+    for (const listener of ndListeners) listener(fresh);
+    return fresh;
+  }
+
+  // ---- Locale ---------------------------------------------------------------
+  function ndPageLocale(cfg = ndSettings()) {
+    if (cfg.siteLang) {
+      const steam = getRenderedSteamLanguage();
+      if (steam && SUPPORTED_LOCALES[steam]) return SUPPORTED_LOCALES[steam];
+    }
+    return getActiveLocale();
+  }
+
+  function ndBaseLang(locale) { return String(locale).split("-")[0].toLowerCase(); }
+
+  // Native names (the same list the language picker shows).
+  const ND_LANGUAGE_NAMES = { bg: "Български", "zh-CN": "简体中文", "zh-TW": "繁體中文", cs: "Čeština", da: "Dansk", nl: "Nederlands", en: "English", fi: "Suomi", fr: "Français", de: "Deutsch", el: "Ελληνικά", hu: "Magyar", id: "Bahasa Indonesia", it: "Italiano", ja: "日本語", ko: "한국어", no: "Norsk", pl: "Polski", "pt-PT": "Português", "pt-BR": "Português (Brasil)", ro: "Română", ru: "Русский", "es-ES": "Español", "es-419": "Español (Latinoamérica)", sv: "Svenska", th: "ไทย", tr: "Türkçe", uk: "Українська", vi: "Tiếng Việt" };
+  function ndLanguageName(locale) { return ND_LANGUAGE_NAMES[locale] || locale; }
+
+  const ndFormatters = new Map();
+  function ndIntl(locale, options) {
+    const key = locale + JSON.stringify(options);
+    let formatter = ndFormatters.get(key);
+    if (!formatter) {
+      try { formatter = new Intl.NumberFormat(locale, options); }
+      catch { try { formatter = new Intl.NumberFormat("en", options); } catch { formatter = new Intl.NumberFormat("en"); } }
+      ndFormatters.set(key, formatter);
+    }
+    return formatter;
+  }
+
+  // The user's explicit separator replaces the locale's grouping character; the
+  // decimal character is swapped when it would otherwise collide with it.
+  function ndFormatParts(formatter, number, cfg) {
+    if (cfg.separator === "auto") return formatter.format(number);
+    const group = ND_SEP_CHARS[cfg.separator];
+    const decimal = group === "," ? "." : group === "." ? "," : null;
+    return formatter.formatToParts(number).map((part) => {
+      if (part.type === "group") return group;
+      if (part.type === "decimal" && decimal) return decimal;
+      return part.value;
+    }).join("");
+  }
+
+  function ndDecimalChar(locale, cfg) {
+    if (cfg.separator === "comma") return ".";
+    if (cfg.separator === "period") return ",";
+    return ndIntl(locale, {}).formatToParts(1.1).find((part) => part.type === "decimal")?.value || ".";
+  }
+
+  function ndGroup(value, locale, cfg) {
+    const formatter = ndIntl(locale, { useGrouping: cfg.separator === "auto" ? "auto" : "always", maximumFractionDigits: 0 });
+    return ndFormatParts(formatter, value, cfg);
+  }
+
+  // ---- Decimal-string rounding (exact, no Number involved) ----------------------
+  // Rounds intPart.fracPart half-up to `decimals` places; returns {int, frac}.
+  function ndRoundDecimal(intPart, fracPart, decimals) {
+    const frac = fracPart.padEnd(decimals, "0");
+    const kept = frac.slice(0, decimals);
+    const roundUp = frac.charCodeAt(decimals) >= 53; // next digit >= "5"
+    let digits = BigInt(intPart + kept);
+    if (roundUp) digits += 1n;
+    let text = digits.toString().padStart(decimals + 1, "0");
+    return { int: text.slice(0, text.length - decimals), frac: decimals ? text.slice(text.length - decimals) : "" };
+  }
+
+  function ndPrecisionFor(cfg, mode, intLength) {
+    if (cfg.precision !== "auto") return Number(cfg.precision);
+    if (mode === "scientific") return 2;
+    return intLength === 1 ? 1 : 0; // compact convention: 1.6 / 16 / 185
+  }
+
+  function ndTrim(frac, cfg) {
+    return cfg.precision !== "auto" && cfg.trailingZeros ? frac : frac.replace(/0+$/, "");
+  }
+
+  function ndCompactOptions(display, cfg) {
+    const options = { notation: "compact", compactDisplay: display };
+    if (cfg.precision !== "auto") {
+      const p = Number(cfg.precision);
+      options.minimumFractionDigits = cfg.trailingZeros ? p : 0;
+      options.maximumFractionDigits = p;
+    }
+    return options;
+  }
+
+  // ---- Scientific notation -------------------------------------------------------
+  function ndScientific(big, cfg, locale) {
+    if (big === 0n) return "0";
+    const digits = big.toString();
+    let exponent = digits.length - 1;
+    const decimals = ndPrecisionFor(cfg, "scientific", 1);
+    const rounded = ndRoundDecimal(digits[0], digits.slice(1), decimals);
+    let intPart = rounded.int;
+    if (intPart.length > 1) { // 9.996 -> 10.00: move to the next power of ten
+      intPart = "1";
+      exponent += 1;
+      rounded.frac = "".padEnd(decimals, "0");
+    }
+    const frac = ndTrim(rounded.frac, cfg);
+    const mantissa = frac ? `${intPart}${ndDecimalChar(locale, cfg)}${frac}` : intPart;
+    if (cfg.sciStyle === "times") {
+      const sup = String(exponent).replace(/./g, (c) => ND_SUPERSCRIPT[c]);
+      return `${mantissa}${ND_NBSP}×${ND_NBSP}10${sup}`;
+    }
+    return `${mantissa}e${exponent}`;
+  }
+
+  // ---- Large-number names ----------------------------------------------------------
+  // Convention: a name is bound to a magnitude (10^3, 10^6, ... 10^63, 10^303), never
+  // to an English word. English "billion" and Russian "миллиард" are both 10^9; a
+  // long-scale language uses its own word for the same magnitude (German 10^12 is
+  // "Billion"), so a value always reads correctly in the language it is shown in.
+  const ND_NAME_EXPS = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60, 63, 303];
+
+  function ndNamesFromList(list) {
+    const names = {};
+    ND_NAME_EXPS.forEach((exp, index) => { names[exp] = list[index]; });
+    return names;
+  }
+
+  // Long-scale families: n-illion = 10^(6n), n-illiard = 10^(6n+3) (up to 10^63).
+  function ndLongScale(prefixes, illion, illiard) {
+    const names = {};
+    for (let exp = 6; exp <= 63; exp += 3) {
+      if (exp % 6 === 0) names[exp] = prefixes[exp / 6 - 1] + illion;
+      else names[exp] = prefixes[(exp - 3) / 6 - 1] + illiard;
+    }
+    return names;
+  }
+
+  const ND_NAME_LANGS = {
+    en: {
+      names: ndNamesFromList(["thousand", "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion", "octillion", "nonillion", "decillion", "undecillion", "duodecillion", "tredecillion", "quattuordecillion", "quindecillion", "sexdecillion", "septendecillion", "octodecillion", "novemdecillion", "vigintillion", "centillion"]),
+      form: (base) => base,
+    },
+    ru: {
+      names: ndNamesFromList(["тысяча", "миллион", "миллиард", "триллион", "квадриллион", "квинтиллион", "секстиллион", "септиллион", "октиллион", "нониллион", "дециллион", "ундециллион", "дуодециллион", "тредециллион", "кваттуордециллион", "квиндециллион", "сексдециллион", "септендециллион", "октодециллион", "новемдециллион", "вигинтиллион", "центиллион"]),
+      form: (base, cat, exp) => exp === 3
+        ? { one: "тысяча", few: "тысячи", many: "тысяч", other: "тысячи" }[cat]
+        : { one: base, few: base + "а", many: base + "ов", other: base + "а" }[cat],
+    },
+    uk: {
+      names: ndNamesFromList(["тисяча", "мільйон", "мільярд", "трильйон", "квадрильйон", "квінтильйон", "секстильйон", "септильйон", "октильйон", "нонільйон", "децильйон", "ундецильйон", "дуодецильйон", "тредецильйон", "кваттуордецильйон", "квіндецильйон", "сексдецильйон", "септендецильйон", "октодецильйон", "новемдецильйон", "вігінтильйон", "центильйон"]),
+      form: (base, cat, exp) => exp === 3
+        ? { one: "тисяча", few: "тисячі", many: "тисяч", other: "тисячі" }[cat]
+        : { one: base, few: base + "и", many: base + "ів", other: base + "а" }[cat],
+    },
+    de: {
+      names: { 3: "Tausend", ...ndLongScale(["Mi", "Bi", "Tri", "Quadri", "Quinti", "Sexti", "Septi", "Okti", "Noni", "Dezi"], "llion", "lliarde") },
+      form: (base, cat, exp) => exp === 3 ? "Tausend" : cat === "one" ? base : base.endsWith("e") ? base + "n" : base + "en",
+    },
+    fr: {
+      names: { 3: "mille", ...ndLongScale(["mi", "bi", "tri", "quadri", "quinti", "sexti", "septi", "octi", "noni", "déci"], "llion", "lliard") },
+      form: (base, cat, exp) => exp === 3 ? (cat === "one" ? "millier" : "mille") : cat === "one" ? base : base + "s",
+      thousandOne: "mille", // exactly 1000 is just "mille"
+    },
+    nl: {
+      names: { 3: "duizend", ...ndLongScale(["mi", "bi", "tri", "quadri", "quinti", "sexti", "septi", "octi", "noni", "deci"], "ljoen", "ljard") },
+      form: (base, cat, exp) => exp === 3 ? "duizend" : base,
+    },
+    it: {
+      names: { 3: "mille", ...ndLongScale(["mi", "bi", "tri", "quadri", "quinti", "sesti", "setti", "otti", "noni", "deci"], "lione", "liardo") },
+      form: (base, cat, exp) => exp === 3 ? (cat === "one" ? "mille" : "mila") : cat === "one" ? base : base.replace(/[eo]$/, "i"),
+      thousandOne: "mille", // exactly 1000 is just "mille"
+    },
+    pl: {
+      names: { 3: "tysiąc", ...ndLongScale(["mi", "bi", "try", "kwadry", "kwinty", "seksty", "septy", "okty", "nony", "decy"], "lion", "liard") },
+      form: (base, cat, exp) => exp === 3
+        ? { one: "tysiąc", few: "tysiące", many: "tysięcy", other: "tysiąca" }[cat]
+        : { one: base, few: base + "y", many: base + "ów", other: base + "a" }[cat],
+    },
+  };
+
+  // "full": names for every magnitude up to 10^63 (and 10^303 where defined);
+  // "limited": the system's own locale data (thousand .. trillion) is used.
+  function ndNamesSupport(locale) {
+    return ND_NAME_LANGS[ndBaseLang(locale)] ? "full" : "limited";
+  }
+
+  const ndPluralRules = new Map();
+  function ndPlural(locale, decimals, number) {
+    const key = locale + decimals;
+    let rules = ndPluralRules.get(key);
+    if (!rules) {
+      try { rules = new Intl.PluralRules(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
+      catch { rules = new Intl.PluralRules("en", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); }
+      ndPluralRules.set(key, rules);
+    }
+    return rules.select(number);
+  }
+
+  function ndNamedValue(big, cfg, locale, spec) {
+    const digits = big.toString();
+    const last = digits.length - 1;
+    let exp = ND_NAME_EXPS.filter((e) => e <= last).pop();
+    if (exp === undefined || last >= exp + 3 || !spec.names[exp]) return null; // no standard name for this magnitude
+    let intPart = digits.slice(0, digits.length - exp);
+    let fracPart = digits.slice(digits.length - exp);
+    const decimals = ndPrecisionFor(cfg, "names", intPart.length);
+    let rounded = ndRoundDecimal(intPart, fracPart, decimals);
+    if (rounded.int.length > 3) { // 999.96 thousand -> 1 million
+      const next = ND_NAME_EXPS[ND_NAME_EXPS.indexOf(exp) + 1];
+      if (next === exp + 3 && spec.names[next]) { exp = next; rounded = { int: "1", frac: "".padEnd(decimals, "0") }; }
+    }
+    const frac = ndTrim(rounded.frac, cfg);
+    const number = Number(frac ? `${rounded.int}.${frac}` : rounded.int);
+    const shown = ndFormatParts(ndIntl(locale, { minimumFractionDigits: frac.length, maximumFractionDigits: frac.length, useGrouping: "auto" }), number, cfg);
+    if (exp === 3 && spec.thousandOne && number === 1 && !frac) return spec.thousandOne;
+    const category = ndPlural(locale, frac.length, number);
+    const name = spec.form(spec.names[exp], category, exp);
+    return `${shown}${ND_NBSP}${name}`;
+  }
+
+  // ---- The formatter -----------------------------------------------------------------
+  // Returns { text, exact, approx, notice }. `exact` is the full value with
+  // separators (for the hover hint); `approx` is true when `text` is shortened.
+  function ndFormat(value, cfg, locale) {
+    const big = typeof value === "bigint" ? value : BigInt(value);
+    const out = { text: "", exact: ndGroup(big, locale, cfg), approx: false, notice: "" };
+    const scientific = (notice) => {
+      out.text = ndScientific(big, cfg, locale);
+      out.approx = big >= 1000n;
+      out.notice = notice;
+      return out;
+    };
+    switch (cfg.mode) {
+      case "separators":
+        out.text = out.exact;
+        return out;
+      case "compact":
+        if (big < 1000n) { out.text = big.toString(); return out; }
+        if (big >= ND_COMPACT_LIMIT) return scientific("compact");
+        out.text = ndFormatParts(ndIntl(locale, ndCompactOptions("short", cfg)), Number(big), cfg);
+        out.approx = true;
+        return out;
+      case "names": {
+        if (big < 1000n) { out.text = big.toString(); return out; }
+        const spec = ND_NAME_LANGS[ndBaseLang(locale)];
+        if (spec) {
+          const named = ndNamedValue(big, cfg, locale, spec);
+          if (named === null) return scientific("noName");
+          out.text = named;
+          out.approx = true;
+          return out;
+        }
+        if (big >= ND_COMPACT_LIMIT) return scientific("names");
+        out.text = ndFormatParts(ndIntl(locale, ndCompactOptions("long", cfg)), Number(big), cfg);
+        out.approx = true;
+        return out;
+      }
+      case "scientific":
+        return scientific("");
+      default: // standard: exactly as the website writes it
+        out.text = big.toString();
+        out.exact = "";
+        return out;
+    }
+  }
+
+  // ---- Input parsing (exact integers only) ----------------------------------------------
+  // Accepts 9876543210123, "9 876 543 210 123", 1e100, 10^100, 3x10^8, googol.
+  function ndParse(text) {
+    const source = String(text || "").trim().toLowerCase().replace(/[\s\u00a0\u202f_,'’]/g, "");
+    if (!source) return null;
+    const limit = (big) => (big.toString().length <= ND_MAX_DIGITS ? big : null);
+    let match;
+    if (source === "googol") return 10n ** 100n;
+    if ((match = source.match(/^(\d+)$/))) return match[1].length <= ND_MAX_DIGITS ? BigInt(match[1]) : null;
+    if ((match = source.match(/^(\d+)e\+?(\d+)$/)) || (match = source.match(/^(\d+)[×x*]10\^\+?(\d+)$/))) {
+      if (match[1].length + Number(match[2]) > ND_MAX_DIGITS) return null;
+      return limit(BigInt(match[1]) * 10n ** BigInt(match[2]));
+    }
+    if ((match = source.match(/^10\^\+?(\d+)$/))) {
+      if (Number(match[1]) + 1 > ND_MAX_DIGITS) return null;
+      return 10n ** BigInt(match[1]);
+    }
+    return null;
+  }
+
+  // ---- Random preview numbers --------------------------------------------------------------
+  // Digit counts per tier: thousands, hundreds of thousands, millions, billions,
+  // trillions and "extremely large supported values" (up to the vigintillion range).
+  const ND_RANDOM_TIERS = [[4, 5], [6, 6], [7, 9], [10, 12], [13, 15], [16, 64]];
+
+  function ndRandomInt(max) {
+    try {
+      const buffer = new Uint32Array(1);
+      crypto.getRandomValues(buffer);
+      return buffer[0] % max;
+    } catch { return Math.floor(Math.random() * max); }
+  }
+
+  function ndRandomValue(previous = "") {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const [low, high] = ND_RANDOM_TIERS[ndRandomInt(ND_RANDOM_TIERS.length)];
+      const length = low + ndRandomInt(high - low + 1);
+      let digits = String(1 + ndRandomInt(9));
+      while (digits.length < length) digits += String(ndRandomInt(10));
+      if (digits !== previous) return BigInt(digits);
+    }
+    return BigInt(ND_SAMPLE);
+  }
+
+  // ---- Profiles ---------------------------------------------------------------------------------
+  function ndProfileSnapshot(cfg) {
+    const snapshot = {};
+    for (const key of ND_PROFILE_FIELDS) snapshot[key] = ndClone(cfg[key]);
+    return snapshot;
+  }
+
+  function ndBuiltinProfile(id) {
+    const base = ndProfileSnapshot(ND_DEFAULTS);
+    return { ...base, ...ND_BUILTIN_PROFILES[id] };
+  }
+
+  function ndSavedProfiles() {
+    try {
+      const parsed = JSON.parse(readStorage(ND_PROFILES_KEY) || "[]");
+      return Array.isArray(parsed)
+        ? parsed.filter((p) => p && typeof p.id === "string" && typeof p.name === "string" && p.settings).slice(0, 12)
+        : [];
+    } catch { return []; }
+  }
+
+  function ndWriteProfiles(list) {
+    writeStorage(ND_PROFILES_KEY, list.length ? JSON.stringify(list) : null);
+  }
+
+  function ndSameProfile(cfg, snapshot) {
+    const a = ndProfileSnapshot(cfg);
+    const b = ndProfileSnapshot(ndSanitize({ ...ND_DEFAULTS, ...snapshot }));
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+
+  // The profile that matches the current settings: a built-in id, a saved id, or "custom".
+  function ndActiveProfile(cfg = ndSettings()) {
+    for (const id of Object.keys(ND_BUILTIN_PROFILES)) if (ndSameProfile(cfg, ndBuiltinProfile(id))) return id;
+    for (const profile of ndSavedProfiles()) if (ndSameProfile(cfg, profile.settings)) return profile.id;
+    return "custom";
+  }
+
+  // ---- Applying to the page -----------------------------------------------------------------------
+  // The website's counters ("Clips Labeled N"). Matched by selector, never by scanning
+  // text, so IDs, dates and versions can not be touched by accident.
+  const ND_COUNTERS = [
+    { id: "header", selector: ".PageHeader .ClipCount", skip: "header" },
+    { id: "panel", selector: ".verdict-column .panel-clipcount", skip: "panel" },
+  ];
+  const ndNodeState = new WeakMap(); // node -> { raw, shown, titled }
+
+  // Valve renders the number inside <b>, or - on some pages - as a plain text node
+  // next to a <b> that holds the label. Both shapes are handled.
+  function ndCounterNodes(container) {
+    const nodes = [];
+    const wanted = (node) => {
+      const text = (node.nodeType === 3 ? node.nodeValue : node.textContent).trim();
+      return ndNodeState.has(node) || /^\d{1,15}$/.test(text);
+    };
+    for (const b of container.querySelectorAll("b")) if (wanted(b)) nodes.push(b);
+    for (const child of container.childNodes) if (child.nodeType === 3 && wanted(child)) nodes.push(child);
+    return nodes;
+  }
+
+  // A text node keeps the whitespace around its number ("</b> 1603" stays "</b> 1.6K").
+  function ndKeepSpace(original, text) {
+    const match = original.match(/^(\s*)[\s\S]*?(\s*)$/);
+    return match[1] + text + match[2];
+  }
+
+  function ndSetNodeText(node, text) {
+    if (node.nodeType === 3) {
+      const next = ndKeepSpace(node.nodeValue, text);
+      if (node.nodeValue !== next) node.nodeValue = next;
+    } else if (node.textContent !== text) node.textContent = text;
+  }
+
+  // innerHTML of a counter as the website wrote it, our own formatting taken back out.
+  // DemoScope mirrors the panel counter into the header chip; that copy must start
+  // from the website's value, not from an already formatted one.
+  function ndOriginalHtml(container) {
+    const clone = container.cloneNode(true);
+    const live = [...container.querySelectorAll("b")];
+    const copy = [...clone.querySelectorAll("b")];
+    live.forEach((node, index) => {
+      const state = ndNodeState.get(node);
+      if (state && copy[index]) copy[index].textContent = state.raw;
+    });
+    const liveNodes = [...container.childNodes];
+    const copyNodes = [...clone.childNodes];
+    liveNodes.forEach((node, index) => {
+      const state = node.nodeType === 3 ? ndNodeState.get(node) : null;
+      if (state && copyNodes[index]) copyNodes[index].nodeValue = ndKeepSpace(copyNodes[index].nodeValue, state.raw);
+    });
+    return clone.innerHTML;
+  }
+
+  function ndApplyNode(node, container, cfg, locale) {
+    const current = (node.nodeType === 3 ? node.nodeValue : node.textContent).trim();
+    let state = ndNodeState.get(node);
+    let raw;
+    if (state && current === state.shown) raw = state.raw;
+    else if (/^\d{1,15}$/.test(current)) raw = current;
+    else { ndNodeState.delete(node); return; }
+    const holder = node.nodeType === 3 ? container : node;
+    if (!cfg) { // off, standard mode or excluded: hand the website's own text back
+      if (state) {
+        ndSetNodeText(node, raw);
+        if (state.titled) holder.removeAttribute("title");
+        ndNodeState.delete(node);
+        delete container.dataset.dsRaw;
+      }
+      return;
+    }
+    const result = ndFormat(BigInt(raw), cfg, locale);
+    ndSetNodeText(node, result.text);
+    const titled = cfg.hover && result.approx && !!result.exact;
+    if (titled) holder.title = result.exact;
+    else if (state?.titled) holder.removeAttribute("title");
+    ndNodeState.set(node, { raw, shown: result.text, titled });
+    container.dataset.dsRaw = raw;
+  }
+
+  function ndApplyCounters() {
+    const cfg = ndSettings();
+    const active = cfg.enabled && cfg.mode !== "standard";
+    const locale = ndPageLocale(cfg);
+    for (const counter of ND_COUNTERS) {
+      const effective = active && !cfg.skip[counter.skip] ? cfg : null;
+      for (const container of document.querySelectorAll(counter.selector)) {
+        for (const node of ndCounterNodes(container)) ndApplyNode(node, container, effective, locale);
+      }
+    }
+  }
+
+  // Number display for DemoScope's own numbers (history counts and similar). Off, or
+  // the scope is "statistics only": exactly the formatting DemoScope always used.
+  function displayNumber(value, kind = "ui") {
+    const cfg = ndSettings();
+    const number = Math.trunc(Number(value));
+    if (cfg.enabled && cfg.scope === "all" && cfg.mode !== "standard" && !(kind === "history" && cfg.skip.history) && Number.isFinite(number) && number >= 0) {
+      return ndFormat(BigInt(number), cfg, ndPageLocale(cfg)).text;
+    }
+    return new Intl.NumberFormat(getActiveLocale()).format(value);
+  }
+
+  // Keeps the (at most two) counters formatted if the page rewrites them. The
+  // observers are scoped to those nodes only, and our own writes are no-ops.
+  function ndWatchCounters() {
+    ndApplyCounters();
+    for (const counter of ND_COUNTERS) {
+      for (const container of document.querySelectorAll(counter.selector)) {
+        if (container.dataset.dsNumWatch === "1") continue;
+        container.dataset.dsNumWatch = "1";
+        new MutationObserver(ndApplyCounters).observe(container, { childList: true, characterData: true, subtree: true });
+      }
+    }
+  }
+
+  function ndInstall() {
+    ndWatchCounters();
+    if (document.documentElement.dataset.dsNumBound === "1") return;
+    document.documentElement.dataset.dsNumBound = "1";
+    ndListeners.add(ndApplyCounters);
+    ndListeners.add(() => refreshSettingsSummaries()); // the main settings list shows the current format
+    window.addEventListener("storage", (event) => {
+      if (event.key !== ND_STORAGE_KEY && event.key !== LANGUAGE_STORAGE_KEY) return;
+      ndCache = null;
+      ndApplyCounters();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Number Display window (opened from the main settings, like Hotkeys / Animations)
+  // ---------------------------------------------------------------------------
+  function ensureNumberDisplayStyles() {
+    if (document.getElementById("demoscope-number-style")) return;
+    const style = document.createElement("style");
+    style.id = "demoscope-number-style";
+    style.textContent = `
+      .ds-dialog.ds-nd { width: min(800px, calc(100vw - 20px)); }
+      .ds-nd .ds-nd-lead { margin: 0; }
+      .ds-nd .ds-nd-offnote { margin: 10px 0 0; }
+      .ds-nd h4 { margin: 18px 0 8px; color: #9aa8bb; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+      .ds-nd-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+      .ds-nd-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid rgba(226,235,246,.14); border-radius: 999px; background: #0e131b; color: #c4cedb; font: 650 .78rem system-ui, sans-serif; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+      .ds-nd-chip:hover { border-color: rgba(242,163,58,.5); color: #ffb654; }
+      .ds-nd-chip.is-selected { border-color: #f2a33a; background: rgba(242,163,58,.12); color: #ffb654; }
+      .ds-nd-chip.is-based { border-style: dashed; border-color: rgba(242,163,58,.6); color: #ffb654; }
+      .ds-nd-chip .ds-nd-x { font-size: 1rem; line-height: 1; opacity: .7; }
+      .ds-nd-profile-row, .ds-nd-inputrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 12px; }
+      .ds-nd-field { display: grid; gap: 5px; color: #9aa8bb; font-size: .74rem; font-weight: 650; }
+      .ds-nd-grow { flex: 1 1 220px; }
+      .ds-nd-text, .ds-nd-select { box-sizing: border-box; width: 100%; min-height: 39px; padding: 0 11px; border: 1px solid rgba(226,235,246,.16); border-radius: 9px; background: #0e131b; color: #e8edf5; font: 500 .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .ds-nd-select { font-family: system-ui, sans-serif; cursor: pointer; }
+      .ds-nd-profile-row .ds-nd-text { flex: 1 1 160px; width: auto; font-family: system-ui, sans-serif; }
+      .ds-nd-text:focus-visible, .ds-nd-select:focus-visible { outline: 2px solid #ffb654; outline-offset: 2px; }
+      .ds-nd button:disabled, .ds-nd input:disabled { opacity: .45; cursor: not-allowed; }
+      .ds-nd-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
+      .ds-nd-mode { display: grid; gap: 5px; padding: 10px; text-align: left; border: 1px solid rgba(226,235,246,.12); border-radius: 12px; background: #0e131b; color: #e8edf5; font: inherit; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
+      .ds-nd-mode:hover { border-color: rgba(242,163,58,.5); transform: translateY(-1px); }
+      .ds-nd-mode.is-selected { border-color: #f2a33a; background: rgba(242,163,58,.07); box-shadow: 0 0 0 1px rgba(242,163,58,.35); }
+      .ds-nd-mode-name { font-weight: 700; font-size: .84rem; }
+      .ds-nd-mode-ex { color: #ffb654; font: 600 .82rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .ds-nd-desc { margin: 10px 0 0; }
+      .ds-nd-preview { border-color: rgba(242,163,58,.32) !important; background: linear-gradient(180deg, rgba(242,163,58,.06), rgba(10,14,20,0) 140px), #0a0e14 !important; }
+      .ds-nd-big { margin: 14px 0 4px; padding: 14px 16px; border-radius: 12px; background: #06090e; border: 1px solid rgba(226,235,246,.1); color: #fff; font: 700 clamp(1.3rem, 4.2vw, 2rem)/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all; }
+      .ds-nd-big.is-pop { animation: ds-nd-pop 190ms ease-out; }
+      @keyframes ds-nd-pop { from { opacity: .35; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+      .ds-nd-exact { margin: 4px 0 0; color: #8795a8; font-size: .76rem; }
+      .ds-nd-exact code { color: #c4cedb; font: 500 .76rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-all; }
+      .ds-nd-notices { display: grid; gap: 6px; margin-top: 8px; }
+      .ds-nd-notice { margin: 0; padding: 8px 10px; border-left: 3px solid #f2a33a; border-radius: 4px; background: rgba(242,163,58,.08); color: #d7c4a3; font-size: .76rem; line-height: 1.4; }
+      .ds-nd-invalid { margin: 7px 0 0; color: #ff9b8f; font-size: .76rem; }
+      .ds-nd-table { display: grid; gap: 1px; border: 1px solid rgba(226,235,246,.08); border-radius: 10px; overflow: hidden; background: rgba(226,235,246,.06); }
+      .ds-nd-row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr; gap: 10px; padding: 7px 10px; background: #0b1017; font-size: .8rem; align-items: baseline; }
+      .ds-nd-rl { color: #8795a8; overflow-wrap: anywhere; }
+      .ds-nd-rv { color: #e8edf5; font: 600 .8rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-word; }
+      .ds-nd-rv .ds-nd-info { margin-left: 6px; color: #f2a33a; cursor: help; }
+      .ds-nd-addrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+      .ds-nd-addrow .ds-nd-select { width: auto; min-width: 190px; }
+      .ds-nd-giants { margin-top: 16px; padding: 12px 14px; border: 1px dashed rgba(242,163,58,.45); border-radius: 12px; background: rgba(242,163,58,.04); }
+      .ds-nd-giants p { margin: 0 0 8px; }
+      .ds-nd-giant { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(226,235,246,.07); align-items: baseline; }
+      .ds-nd-giant b { color: #ffb654; font-size: .82rem; }
+      .ds-nd-giant code { color: #e8edf5; font: 500 .78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .ds-nd-adv-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; border: 0; background: transparent; color: #f2a33a; font: 800 .77rem system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
+      .ds-nd-chev { width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 200ms ease; }
+      .ds-nd-adv-toggle[aria-expanded="true"] .ds-nd-chev { transform: rotate(225deg); }
+      .ds-nd-adv { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms ease; }
+      .ds-nd-adv.is-open { grid-template-rows: 1fr; }
+      .ds-nd-advinner { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s linear 220ms; }
+      .ds-nd-adv.is-open .ds-nd-advinner { visibility: visible; transition-delay: 0s; }
+      .ds-nd-opt { display: grid; gap: 8px; padding: 14px 0 2px; border-top: 1px solid rgba(226,235,246,.07); margin-top: 14px; }
+      .ds-nd-opt:first-child { border-top: 0; margin-top: 0; }
+      .ds-nd-optlabel { color: #c4cedb; font-size: .84rem; font-weight: 650; }
+      .ds-nd-opt .demoscope-settings-help { margin: 0; }
+      .ds-nd-opt .ds-seg { justify-self: start; flex-wrap: wrap; }
+      .ds-nd-checks { display: grid; gap: 8px; }
+      .ds-nd[data-nd-anim="off"] *, .ds-nd[data-nd-anim="off"] *::before, .ds-nd[data-nd-anim="off"] *::after { animation: none !important; transition: none !important; }
+      @media (prefers-reduced-motion: reduce) {
+        .ds-nd *, .ds-nd *::before, .ds-nd *::after { animation: none !important; transition: none !important; }
+      }
+      @media (max-width: 560px) {
+        .ds-nd-row, .ds-nd-giant { grid-template-columns: 1fr; gap: 2px; }
+        .ds-nd-modes { grid-template-columns: repeat(2, 1fr); }
+      }
+    `;
+    (document.head || document.documentElement).append(style);
+  }
+
+  // ---- Preview state (display only; never applied to the page) ------------------
+  const ndPreview = { value: BigInt(ND_SAMPLE), source: "sample", input: "" };
+
+  function ndPreviewReset() {
+    ndPreview.value = BigInt(ND_SAMPLE);
+    ndPreview.source = "sample";
+    ndPreview.input = "";
+  }
+
+  function ndPreviewLoad() {
+    ndPreviewReset();
+    if (!ndSettings().remember) return;
+    try {
+      const stored = JSON.parse(readStorage(ND_PREVIEW_KEY) || "null");
+      const value = stored && typeof stored.v === "string" ? ndParse(stored.v) : null;
+      if (value !== null) { ndPreview.value = value; ndPreview.source = stored.s === "manual" ? "manual" : "random"; }
+    } catch { /* keep the sample */ }
+  }
+
+  function ndPreviewPersist() {
+    if (ndSettings().remember && ndPreview.source !== "sample") {
+      writeStorage(ND_PREVIEW_KEY, JSON.stringify({ v: ndPreview.value.toString(), s: ndPreview.source }));
+    } else {
+      writeStorage(ND_PREVIEW_KEY, null);
+    }
+  }
+
+  function ndSuperscript(text) { return String(text).replace(/./g, (c) => ND_SUPERSCRIPT[c] || c); }
+
+  // 10^n for big values, plain digits otherwise (labels of the "examples by size" table).
+  function ndMagnitudeLabel(value) {
+    const digits = value.toString();
+    if (digits.length <= 12) return digits;
+    return /^10*$/.test(digits) ? `10${ndSuperscript(digits.length - 1)}` : `≈ 10${ndSuperscript(digits.length - 1)}`;
+  }
+
+  const ND_EXAMPLE_VALUES = ["999", "1603", "12345", "348328", "1000000", "185434843", "1000000000", "1000000000000", "1" + "0".repeat(15), "1" + "0".repeat(21), "1" + "0".repeat(63), "1" + "0".repeat(100)];
+
+  function ndNoticeKey(code) {
+    return { compact: "ndNoteCompact", names: "ndNoteNames", noName: "ndNoteNoName" }[code] || "";
+  }
+
+  function ensureNumbersDialog() {
+    let dialog = document.getElementById("vacnet-numbers-dialog");
+    if (dialog instanceof HTMLDialogElement) return dialog;
+    ensureDemoscopeDialogStyles();
+    ensureNumberDisplayStyles();
+
+    dialog = document.createElement("dialog");
+    dialog.id = "vacnet-numbers-dialog";
+    dialog.className = "ds-dialog ds-nd";
+    dialog.setAttribute("aria-labelledby", "vacnet-numbers-title");
+    const seg = (name, items) => `<div class="ds-seg" role="group">${items.map(([value, label]) => `<button type="button" data-${name}="${value}">${label || ""}</button>`).join("")}</div>`;
+    dialog.innerHTML = `
+      <div class="demoscope-settings-shell">
+        <header class="demoscope-settings-head">
+          <div><p class="demoscope-settings-kicker">DEMOSCOPE</p><h2 id="vacnet-numbers-title"></h2></div>
+          <button class="demoscope-settings-close" type="button" data-nd-close></button>
+        </header>
+        <p class="demoscope-settings-help ds-nd-lead" data-nd-intro></p>
+
+        <section class="demoscope-settings-section">
+          <label class="demoscope-settings-toggle"><input type="checkbox" data-nd-enabled><span data-nd-enabled-label></span></label>
+          <p class="demoscope-settings-help ds-nd-offnote" data-nd-offnote></p>
+        </section>
+
+        <section class="demoscope-settings-section">
+          <h3 data-nd-profiles-label></h3>
+          <div class="ds-nd-chips" role="group" data-nd-chips></div>
+          <div class="ds-nd-profile-row">
+            <input type="text" class="ds-nd-text" maxlength="24" autocomplete="off" data-nd-profname>
+            <button type="button" class="demoscope-settings-secondary" data-nd-profsave></button>
+            <button type="button" class="demoscope-settings-secondary" data-nd-profupdate></button>
+            <button type="button" class="demoscope-settings-secondary" data-nd-profdelete></button>
+          </div>
+        </section>
+
+        <section class="demoscope-settings-section">
+          <h3 data-nd-format-label></h3>
+          <div class="ds-nd-modes" role="radiogroup" data-nd-modes>${ND_MODES.map((mode) => `
+            <button type="button" class="ds-nd-mode" role="radio" aria-checked="false" data-nd-mode="${mode}"><span class="ds-nd-mode-name"></span><span class="ds-nd-mode-ex"></span></button>`).join("")}
+          </div>
+          <p class="demoscope-settings-help ds-nd-desc" data-nd-desc></p>
+        </section>
+
+        <section class="demoscope-settings-section ds-nd-preview">
+          <h3 data-nd-preview-label></h3>
+          <label class="ds-nd-field"><span data-nd-lang-label></span><select class="ds-nd-select" data-nd-lang></select></label>
+          <p class="ds-nd-big" data-nd-big aria-live="polite"></p>
+          <p class="ds-nd-exact"><span data-nd-exact-label></span>: <code data-nd-exact></code></p>
+          <p class="demoscope-settings-help" style="margin-top:8px" data-nd-previewnote></p>
+          <div class="ds-nd-notices" data-nd-notices></div>
+          <div class="ds-nd-inputrow">
+            <label class="ds-nd-field ds-nd-grow"><span data-nd-manual-label></span><input type="text" class="ds-nd-text" autocomplete="off" spellcheck="false" data-nd-input></label>
+            <button type="button" class="demoscope-settings-secondary" data-nd-random></button>
+            <button type="button" class="demoscope-settings-secondary" data-nd-resetprev></button>
+          </div>
+          <p class="ds-nd-invalid" role="alert" hidden data-nd-invalid></p>
+          <label class="demoscope-settings-toggle" style="margin-top:12px"><input type="checkbox" data-nd-remember><span data-nd-remember-label></span></label>
+          <p class="demoscope-settings-help" style="margin:6px 0 0" data-nd-remember-note></p>
+          <h4 data-nd-examples-label></h4>
+          <div class="ds-nd-table" data-nd-examples></div>
+          <h4 data-nd-cmplang-label></h4>
+          <div class="ds-nd-addrow"><div class="ds-nd-chips" data-nd-langchips></div><select class="ds-nd-select" data-nd-addlang></select></div>
+          <div class="ds-nd-table" data-nd-langtable></div>
+          <label class="demoscope-settings-toggle" style="margin-top:14px"><input type="checkbox" data-nd-cmpmodes><span data-nd-cmpmodes-label></span></label>
+          <div class="ds-nd-table" style="margin-top:8px" data-nd-modetable></div>
+          <div class="ds-nd-giants" data-nd-giants hidden>
+            <p class="demoscope-settings-help" data-nd-giants-note></p>
+            <div class="ds-nd-giant"><b data-nd-g-googol></b><code>10¹⁰⁰</code></div>
+            <div class="ds-nd-giant"><b data-nd-g-googolplex></b><code>10^(10¹⁰⁰)</code></div>
+            <div class="ds-nd-giant"><b data-nd-g-graham></b><code>g₆₄,&nbsp; g₁ = 3 ↑↑↑↑ 3,&nbsp; gₙ₊₁ = 3 ↑<sup>gₙ</sup> 3</code></div>
+          </div>
+        </section>
+
+        <section class="demoscope-settings-section">
+          <button type="button" class="ds-nd-adv-toggle" aria-expanded="false" data-nd-advtoggle><span data-nd-adv-label></span><span class="ds-nd-chev" aria-hidden="true"></span></button>
+          <div class="ds-nd-adv" data-nd-adv><div class="ds-nd-advinner" inert data-nd-advinner>
+            <div class="ds-nd-opt"><span class="ds-nd-optlabel" data-nd-sep-label></span>${seg("nd-sep", ND_SEPARATORS.map((v) => [v, ""]))}</div>
+            <div class="ds-nd-opt"><span class="ds-nd-optlabel" data-nd-prec-label></span>${seg("nd-prec", ND_PRECISIONS.map((v) => [v, ""]))}
+              <label class="demoscope-settings-toggle"><input type="checkbox" data-nd-trailing><span data-nd-trailing-label></span></label>
+              <p class="demoscope-settings-help" data-nd-prec-note></p></div>
+            <div class="ds-nd-opt"><span class="ds-nd-optlabel" data-nd-sci-label></span>${seg("nd-sci", [["e", "3.45e5"], ["times", "3.45 × 10⁵"]])}</div>
+            <div class="ds-nd-opt"><label class="demoscope-settings-toggle"><input type="checkbox" data-nd-hover><span data-nd-hover-label></span></label></div>
+            <div class="ds-nd-opt"><span class="ds-nd-optlabel" data-nd-scope-label></span>${seg("nd-scope", [["stats", ""], ["all", ""]])}<p class="demoscope-settings-help" data-nd-scope-note></p></div>
+            <div class="ds-nd-opt"><span class="ds-nd-optlabel" data-nd-skip-label></span><div class="ds-nd-checks">${["header", "panel", "history"].map((id) => `<label class="demoscope-settings-toggle"><input type="checkbox" data-nd-skip="${id}"><span data-nd-skip-text="${id}"></span></label>`).join("")}</div></div>
+            <div class="ds-nd-opt"><label class="demoscope-settings-toggle"><input type="checkbox" data-nd-sitelang><span data-nd-sitelang-label></span></label><p class="demoscope-settings-help" data-nd-sitelang-note></p></div>
+            <div class="ds-nd-opt"><label class="demoscope-settings-toggle"><input type="checkbox" data-nd-giants-toggle><span data-nd-giants-label></span></label></div>
+            <div class="ds-nd-opt"><label class="demoscope-settings-toggle"><input type="checkbox" data-nd-anim><span data-nd-anim-label></span></label><p class="demoscope-settings-help" data-nd-anim-note hidden></p></div>
+          </div></div>
+        </section>
+
+        <div class="demoscope-settings-actions">
+          <button type="button" class="demoscope-settings-secondary" data-nd-reset></button>
+          <button type="button" class="demoscope-settings-secondary" data-nd-close-text></button>
+        </div>
+      </div>`;
+    document.body.append(dialog);
+
+    const $ = (selector) => dialog.querySelector(selector);
+    const T = settingText;
+    const modeKey = (mode) => `ndMode${mode[0].toUpperCase()}${mode.slice(1)}`;
+    const descKey = (mode) => `ndDesc${mode[0].toUpperCase()}${mode.slice(1)}`;
+    const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const setRows = (container, rows) => {
+      container.replaceChildren(...rows.map((row) => {
+        const line = document.createElement("div");
+        line.className = "ds-nd-row";
+        const label = document.createElement("span");
+        label.className = "ds-nd-rl";
+        label.textContent = row.label;
+        const value = document.createElement("span");
+        value.className = "ds-nd-rv";
+        value.textContent = row.value;
+        if (row.info) {
+          const info = document.createElement("span");
+          info.className = "ds-nd-info";
+          info.textContent = "ⓘ";
+          info.title = row.info;
+          info.tabIndex = 0;
+          value.append(info);
+        }
+        line.append(label, value);
+        return line;
+      }));
+    };
+
+    // Static text (the window is built once; a language change reloads the page).
+    $("#vacnet-numbers-title").textContent = T("ndTitle");
+    $("[data-nd-intro]").textContent = T("ndOpenNote");
+    $("[data-nd-enabled-label]").textContent = T("ndEnable");
+    $("[data-nd-offnote]").textContent = T("ndOffNote");
+    $("[data-nd-profiles-label]").textContent = T("ndProfiles");
+    $("[data-nd-profname]").placeholder = T("ndProfName");
+    $("[data-nd-profname]").setAttribute("aria-label", T("ndProfName"));
+    $("[data-nd-profsave]").textContent = T("ndProfSave");
+    $("[data-nd-profupdate]").textContent = T("ndProfUpdate");
+    $("[data-nd-profdelete]").textContent = T("ndProfDelete");
+    $("[data-nd-format-label]").textContent = T("ndFormat");
+    $("[data-nd-preview-label]").textContent = T("ndPreview");
+    $("[data-nd-lang-label]").textContent = T("ndPreviewLang");
+    $("[data-nd-exact-label]").textContent = T("ndExact");
+    $("[data-nd-previewnote]").textContent = T("ndPreviewNote");
+    $("[data-nd-manual-label]").textContent = T("ndManual");
+    $("[data-nd-input]").placeholder = "185434843 · 1e100 · 10^100";
+    $("[data-nd-random]").textContent = T("ndRandom");
+    $("[data-nd-resetprev]").textContent = T("ndResetPreview");
+    $("[data-nd-remember-label]").textContent = T("ndRemember");
+    $("[data-nd-remember-note]").textContent = T("ndRememberNote");
+    $("[data-nd-examples-label]").textContent = T("ndExamples");
+    $("[data-nd-cmplang-label]").textContent = T("ndCompareLangs");
+    $("[data-nd-cmpmodes-label]").textContent = T("ndCompareFormats");
+    $("[data-nd-giants-note]").textContent = T("ndGiantsNote");
+    $("[data-nd-g-googol]").textContent = T("ndGoogol");
+    $("[data-nd-g-googolplex]").textContent = T("ndGoogolplex");
+    $("[data-nd-g-graham]").textContent = T("ndGraham");
+    $("[data-nd-adv-label]").textContent = T("ndAdvanced");
+    $("[data-nd-sep-label]").textContent = T("ndSeparator");
+    $("[data-nd-prec-label]").textContent = T("ndPrecision");
+    $("[data-nd-trailing-label]").textContent = T("ndTrailing");
+    $("[data-nd-prec-note]").textContent = T("ndPrecNote");
+    $("[data-nd-sci-label]").textContent = T("ndSciStyle");
+    $("[data-nd-hover-label]").textContent = T("ndHover");
+    $("[data-nd-scope-label]").textContent = T("ndScope");
+    $("[data-nd-scope-note]").textContent = T("ndScopeNote");
+    $("[data-nd-skip-label]").textContent = T("ndExclude");
+    $("[data-nd-skip-text=\"header\"]").textContent = T("ndExHeader");
+    $("[data-nd-skip-text=\"panel\"]").textContent = T("ndExPanel");
+    $("[data-nd-skip-text=\"history\"]").textContent = T("ndExHistory");
+    $("[data-nd-sitelang-label]").textContent = T("ndSiteLang");
+    $("[data-nd-sitelang-note]").textContent = T("ndSiteLangNote");
+    $("[data-nd-giants-label]").textContent = T("ndGiants");
+    $("[data-nd-anim-label]").textContent = T("ndAnim");
+    $("[data-nd-anim-note]").textContent = T("ndAnimReduced");
+    $("[data-nd-reset]").textContent = T("ndResetAll");
+    $("[data-nd-close-text]").textContent = T("hkClose");
+    $("[data-nd-close]").setAttribute("aria-label", T("hkClose"));
+    dialog.querySelectorAll("[data-nd-mode]").forEach((card) => { card.querySelector(".ds-nd-mode-name").textContent = T(modeKey(card.dataset.ndMode)); });
+    const sepKeys = { auto: "ndSepAuto", comma: "ndSepComma", period: "ndSepPeriod", space: "ndSepSpace" };
+    dialog.querySelectorAll("[data-nd-sep]").forEach((b) => { b.textContent = T(sepKeys[b.dataset.ndSep]); });
+    dialog.querySelectorAll("[data-nd-prec]").forEach((b) => { b.textContent = b.dataset.ndPrec === "auto" ? T("ndPrecAuto") : b.dataset.ndPrec; });
+    $("[data-nd-scope=\"stats\"]").textContent = T("ndScopeStats");
+    $("[data-nd-scope=\"all\"]").textContent = T("ndScopeAll");
+    const langSelect = $("[data-nd-lang]");
+    const addSelect = $("[data-nd-addlang]");
+    const localeOptions = (select, locales, placeholder) => {
+      select.replaceChildren(...(placeholder ? [Object.assign(document.createElement("option"), { value: "", textContent: placeholder })] : []), ...locales.map((locale) => Object.assign(document.createElement("option"), { value: locale, textContent: ndLanguageName(locale) })));
+    };
+    localeOptions(langSelect, Object.values(SUPPORTED_LOCALES));
+
+    let advOpen = false;
+    let lastBig = "";
+    let selectedSaved = ""; // the saved profile Update / Delete act on (kept even after its settings are tweaked)
+    const setAdvOpen = (open) => {
+      advOpen = open;
+      $("[data-nd-adv]").classList.toggle("is-open", open);
+      $("[data-nd-advtoggle]").setAttribute("aria-expanded", String(open));
+      $("[data-nd-advinner]").toggleAttribute("inert", !open);
+    };
+
+    const sync = () => {
+      const cfg = ndSettings();
+      const locale = cfg.previewLang || getActiveLocale();
+      const preview = ndPreview.value;
+      const animated = cfg.anim && !reduced();
+      dialog.dataset.ndAnim = animated ? "on" : "off";
+      $("[data-nd-enabled]").checked = cfg.enabled;
+      $("[data-nd-offnote]").hidden = cfg.enabled;
+
+      // profiles
+      const active = ndActiveProfile(cfg);
+      const saved = ndSavedProfiles();
+      if (!saved.some((p) => p.id === selectedSaved)) selectedSaved = "";
+      if (!selectedSaved && saved.some((p) => p.id === active)) selectedSaved = active;
+      const chips = [["classic", T("ndProfClassic")], ["readable", T("ndProfReadable")], ["compact", T("ndModeCompact")], ["names", T("ndModeNames")], ...saved.map((p) => [p.id, p.name])];
+      if (active === "custom") chips.push(["custom", T("ndProfCustom")]);
+      const chipBox = $("[data-nd-chips]");
+      chipBox.replaceChildren(...chips.map(([id, label]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ds-nd-chip" + (id === active ? " is-selected" : id === selectedSaved && active === "custom" ? " is-based" : "");
+        button.dataset.ndProfile = id;
+        button.setAttribute("aria-pressed", String(id === active));
+        button.textContent = label;
+        if (id === "custom") button.disabled = true;
+        return button;
+      }));
+      const isSaved = !!selectedSaved;
+      const nameInput = $("[data-nd-profname]");
+      $("[data-nd-profsave]").disabled = !nameInput.value.trim() || saved.length >= 12;
+      $("[data-nd-profupdate]").disabled = !isSaved;
+      $("[data-nd-profdelete]").disabled = !isSaved;
+
+      // formats
+      dialog.querySelectorAll("[data-nd-mode]").forEach((card) => {
+        const selected = card.dataset.ndMode === cfg.mode;
+        card.setAttribute("aria-checked", String(selected));
+        card.classList.toggle("is-selected", selected);
+        card.querySelector(".ds-nd-mode-ex").textContent = ndFormat(preview, { ...cfg, mode: card.dataset.ndMode }, locale).text;
+      });
+      $("[data-nd-desc]").textContent = T(descKey(cfg.mode));
+
+      // preview
+      langSelect.value = locale;
+      const main = ndFormat(preview, cfg, locale);
+      const big = $("[data-nd-big]");
+      if (big.textContent !== main.text) {
+        big.textContent = main.text;
+        if (animated && lastBig !== "") { big.classList.remove("is-pop"); void big.offsetWidth; big.classList.add("is-pop"); }
+      }
+      lastBig = main.text;
+      $("[data-nd-exact]").textContent = ndGroup(preview, locale, { ...cfg, separator: cfg.separator === "auto" ? "auto" : cfg.separator });
+      const noticeKeys = new Set();
+      if (main.notice) noticeKeys.add(ndNoticeKey(main.notice));
+      if (cfg.mode === "names" && ndNamesSupport(locale) === "limited") noticeKeys.add("ndNoteNames");
+      noticeKeys.delete("");
+      $("[data-nd-notices]").replaceChildren(...[...noticeKeys].map((key) => Object.assign(document.createElement("p"), { className: "ds-nd-notice", textContent: T(key) })));
+      $("[data-nd-remember]").checked = cfg.remember;
+
+      // examples by size
+      setRows($("[data-nd-examples]"), ND_EXAMPLE_VALUES.map((digits) => {
+        const result = ndFormat(BigInt(digits), cfg, locale);
+        return { label: ndMagnitudeLabel(BigInt(digits)), value: result.text, info: result.notice ? T(ndNoticeKey(result.notice)) : "" };
+      }));
+
+      // compare languages
+      const extra = cfg.compareLangs.filter((l) => l !== locale);
+      $("[data-nd-langchips]").replaceChildren(...extra.map((l) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "ds-nd-chip";
+        chip.dataset.ndRmlang = l;
+        chip.setAttribute("aria-label", `${T("ndRemove")}: ${ndLanguageName(l)}`);
+        chip.append(document.createTextNode(ndLanguageName(l)), Object.assign(document.createElement("span"), { className: "ds-nd-x", textContent: "×", ariaHidden: "true" }));
+        return chip;
+      }));
+      localeOptions(addSelect, Object.values(SUPPORTED_LOCALES).filter((l) => l !== locale && !extra.includes(l)), T("ndAddLang"));
+      addSelect.hidden = extra.length >= 4;
+      setRows($("[data-nd-langtable]"), [locale, ...extra].map((l) => {
+        const result = ndFormat(preview, cfg, l);
+        return { label: ndLanguageName(l), value: result.text, info: result.notice ? T(ndNoticeKey(result.notice)) : (cfg.mode === "names" && ndNamesSupport(l) === "limited" && preview >= ND_COMPACT_LIMIT ? T("ndNoteNames") : "") };
+      }));
+
+      // compare formats
+      $("[data-nd-cmpmodes]").checked = cfg.compareModes;
+      $("[data-nd-modetable]").hidden = !cfg.compareModes;
+      if (cfg.compareModes) {
+        setRows($("[data-nd-modetable]"), ND_MODES.map((mode) => {
+          const result = ndFormat(preview, { ...cfg, mode }, locale);
+          return { label: T(modeKey(mode)), value: result.text, info: result.notice ? T(ndNoticeKey(result.notice)) : "" };
+        }));
+      }
+      $("[data-nd-giants]").hidden = !cfg.giants;
+
+      // advanced options
+      dialog.querySelectorAll("[data-nd-sep]").forEach((b) => { const on = b.dataset.ndSep === cfg.separator; b.classList.toggle("is-selected", on); b.setAttribute("aria-pressed", String(on)); });
+      dialog.querySelectorAll("[data-nd-prec]").forEach((b) => { const on = b.dataset.ndPrec === cfg.precision; b.classList.toggle("is-selected", on); b.setAttribute("aria-pressed", String(on)); });
+      dialog.querySelectorAll("[data-nd-sci]").forEach((b) => { const on = b.dataset.ndSci === cfg.sciStyle; b.classList.toggle("is-selected", on); b.setAttribute("aria-pressed", String(on)); });
+      dialog.querySelectorAll("[data-nd-scope]").forEach((b) => { const on = b.dataset.ndScope === cfg.scope; b.classList.toggle("is-selected", on); b.setAttribute("aria-pressed", String(on)); });
+      $("[data-nd-trailing]").checked = cfg.trailingZeros;
+      $("[data-nd-trailing]").disabled = cfg.precision === "auto";
+      $("[data-nd-hover]").checked = cfg.hover;
+      dialog.querySelectorAll("[data-nd-skip]").forEach((box) => { box.checked = !!cfg.skip[box.dataset.ndSkip]; });
+      $("[data-nd-sitelang]").checked = cfg.siteLang;
+      $("[data-nd-giants-toggle]").checked = cfg.giants;
+      $("[data-nd-anim]").checked = cfg.anim;
+      $("[data-nd-anim-note]").hidden = !(cfg.anim && reduced());
+    };
+
+    const update = (patch, sound = "click") => { ndUpdate(patch); sync(); playUiSound(sound); };
+    const setPreview = (value, source, input = "") => {
+      ndPreview.value = value;
+      ndPreview.source = source;
+      ndPreview.input = input;
+      ndPreviewPersist();
+      sync();
+    };
+
+    dialog.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest("[data-nd-close], [data-nd-close-text]")) { dialog.close(); return; }
+      if (target.closest("[data-nd-advtoggle]")) { setAdvOpen(!advOpen); playUiSound("click"); return; }
+      const profile = target.closest("[data-nd-profile]");
+      if (profile && profile.dataset.ndProfile && profile.dataset.ndProfile !== "custom") {
+        const id = profile.dataset.ndProfile;
+        const saved = ndSavedProfiles().find((p) => p.id === id);
+        if (saved) { selectedSaved = id; $("[data-nd-profname]").value = saved.name; update({ ...saved.settings }, "select"); }
+        else { selectedSaved = ""; $("[data-nd-profname]").value = ""; update(ndBuiltinProfile(id), "select"); }
+        return;
+      }
+      const mode = target.closest("[data-nd-mode]");
+      if (mode) { update({ mode: mode.dataset.ndMode }, "select"); return; }
+      const sep = target.closest("[data-nd-sep]");
+      if (sep) { update({ separator: sep.dataset.ndSep }); return; }
+      const prec = target.closest("[data-nd-prec]");
+      if (prec) { update({ precision: prec.dataset.ndPrec }); return; }
+      const sci = target.closest("[data-nd-sci]");
+      if (sci) { update({ sciStyle: sci.dataset.ndSci }); return; }
+      const scope = target.closest("[data-nd-scope]");
+      if (scope) { update({ scope: scope.dataset.ndScope }); return; }
+      const rm = target.closest("[data-nd-rmlang]");
+      if (rm) { update({ compareLangs: ndSettings().compareLangs.filter((l) => l !== rm.dataset.ndRmlang) }); return; }
+      if (target.closest("[data-nd-random]")) {
+        $("[data-nd-input]").value = "";
+        $("[data-nd-invalid]").hidden = true;
+        setPreview(ndRandomValue(ndPreview.value.toString()), "random");
+        playUiSound("click");
+        return;
+      }
+      if (target.closest("[data-nd-resetprev]")) {
+        $("[data-nd-input]").value = "";
+        $("[data-nd-invalid]").hidden = true;
+        ndPreviewReset();
+        ndPreviewPersist();
+        sync();
+        playUiSound("confirm");
+        return;
+      }
+      const nameInput = $("[data-nd-profname]");
+      if (target.closest("[data-nd-profsave]")) {
+        const name = nameInput.value.trim().slice(0, 24);
+        const list = ndSavedProfiles();
+        if (!name || list.length >= 12) return;
+        const id = `p${Date.now().toString(36)}${ndRandomInt(1296).toString(36)}`;
+        ndWriteProfiles([...list, { id, name, settings: ndProfileSnapshot(ndSettings()) }]);
+        selectedSaved = id;
+        sync();
+        playUiSound("confirm");
+        return;
+      }
+      if (target.closest("[data-nd-profupdate]")) {
+        const id = selectedSaved;
+        const name = nameInput.value.trim().slice(0, 24);
+        const list = ndSavedProfiles();
+        if (!list.some((p) => p.id === id)) return;
+        ndWriteProfiles(list.map((p) => (p.id === id ? { ...p, name: name || p.name, settings: ndProfileSnapshot(ndSettings()) } : p)));
+        sync();
+        playUiSound("confirm");
+        return;
+      }
+      if (target.closest("[data-nd-profdelete]")) {
+        const id = selectedSaved;
+        ndWriteProfiles(ndSavedProfiles().filter((p) => p.id !== id));
+        selectedSaved = "";
+        nameInput.value = "";
+        sync();
+        playUiSound("click");
+        return;
+      }
+      if (target.closest("[data-nd-reset]")) {
+        ndResetSettings();
+        selectedSaved = "";
+        ndPreviewReset();
+        $("[data-nd-input]").value = "";
+        $("[data-nd-profname]").value = "";
+        $("[data-nd-invalid]").hidden = true;
+        setAdvOpen(false);
+        sync();
+        playUiSound("confirm");
+      }
+    });
+
+    dialog.addEventListener("change", (event) => {
+      const el = event.target;
+      if (!(el instanceof HTMLElement)) return;
+      if (el.matches("[data-nd-enabled]")) update({ enabled: el.checked }, "toggle");
+      else if (el.matches("[data-nd-trailing]")) update({ trailingZeros: el.checked }, "toggle");
+      else if (el.matches("[data-nd-hover]")) update({ hover: el.checked }, "toggle");
+      else if (el.matches("[data-nd-sitelang]")) update({ siteLang: el.checked }, "toggle");
+      else if (el.matches("[data-nd-giants-toggle]")) update({ giants: el.checked }, "toggle");
+      else if (el.matches("[data-nd-anim]")) update({ anim: el.checked }, "toggle");
+      else if (el.matches("[data-nd-cmpmodes]")) update({ compareModes: el.checked }, "toggle");
+      else if (el.matches("[data-nd-skip]")) update({ skip: { ...ndSettings().skip, [el.dataset.ndSkip]: el.checked } }, "toggle");
+      else if (el.matches("[data-nd-remember]")) { ndUpdate({ remember: el.checked }); ndPreviewPersist(); sync(); playUiSound("toggle"); }
+      else if (el.matches("[data-nd-lang]")) update({ previewLang: el.value }, "select");
+      else if (el.matches("[data-nd-addlang]")) {
+        if (el.value) update({ compareLangs: [...ndSettings().compareLangs, el.value] }, "select");
+      }
+    });
+
+    dialog.addEventListener("input", (event) => {
+      const el = event.target;
+      if (!(el instanceof HTMLElement)) return;
+      if (el.matches("[data-nd-profname]")) { sync(); return; }
+      if (!el.matches("[data-nd-input]")) return;
+      const text = el.value;
+      const invalid = $("[data-nd-invalid]");
+      if (!text.trim()) { invalid.hidden = true; return; }
+      const parsed = ndParse(text);
+      if (parsed === null) {
+        invalid.textContent = T("ndInvalid");
+        invalid.hidden = false;
+        return;
+      }
+      invalid.hidden = true;
+      setPreview(parsed, "manual", text);
+    });
+
+    // The generated / typed preview number is temporary: gone when the window closes
+    // unless "remember" is on.
+    dialog.addEventListener("close", () => {
+      playUiSound("close");
+      if (!ndSettings().remember) {
+        ndPreviewReset();
+        ndPreviewPersist();
+        const input = dialog.querySelector("[data-nd-input]");
+        if (input) input.value = "";
+      }
+    });
+    dialog.demoscopeSync = sync;
+    dialog.demoscopeSetAdv = setAdvOpen;
+    ndListeners.add(() => { if (dialog.open) sync(); });
+    return dialog;
+  }
+
+  function openNumbersDialog() {
+    const dialog = ensureNumbersDialog();
+    if (dialog.open) return;
+    ndPreviewLoad();
+    const input = dialog.querySelector("[data-nd-input]");
+    input.value = ndPreview.source === "manual" ? ndPreview.value.toString() : "";
+    dialog.querySelector("[data-nd-invalid]").hidden = true;
+    dialog.demoscopeSync?.();
+    dialog.showModal();
+    playUiSound("open");
+    dialog.querySelector("[data-nd-enabled]")?.focus();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Touch screens and small displays (phones, tablets, foldables)
+  //
+  // Nothing here looks at a device name. Everything is driven by what the browser
+  // reports: pointer / hover capability, width, height, orientation, safe-area insets
+  // and (where the browser has them) viewport segments for folds with a hinge. On a
+  // desktop with a mouse and a wide window none of the rules below apply.
+  // ---------------------------------------------------------------------------
+  const MOBILE_GEAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.9 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.61.22L2.68 8.47a.47.47 0 0 0 .12.64l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94L2.8 14.15a.47.47 0 0 0-.12.64l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.09.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.64l-2.01-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/></svg>';
+
+  function ensureMobileStyles() {
+    if (document.getElementById("demoscope-mobile-style")) return;
+    const style = document.createElement("style");
+    style.id = "demoscope-mobile-style";
+    style.textContent = `
+      /* ---- Settings button: in the page header, only where F2 is unlikely ---- */
+      button.ds-settings-btn { display: none; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box; width: 38px; height: 38px; min-height: 0; margin: 0 0 0 8px; padding: 0; border: 1px solid rgba(226,235,246,.2); border-radius: 10px; background: #141b25; color: #dbe3ed; cursor: pointer; -webkit-tap-highlight-color: transparent; vertical-align: middle; }
+      button.ds-settings-btn svg { width: 21px; height: 21px; pointer-events: none; }
+      button.ds-settings-btn:hover { border-color: rgba(242,163,58,.6); color: #ffb654; }
+      button.ds-settings-btn:focus-visible { outline: 2px solid #ffb654; outline-offset: 2px; }
+      button.ds-settings-btn:active { transform: scale(.94); }
+      @media (pointer: coarse), (max-width: 900px) { button.ds-settings-btn { display: inline-flex; } }
+      .ds-has-gear > :is(.right, p) { margin-left: auto; }
+      .ds-has-gear > button.ds-settings-btn { margin-left: 8px; }
+      @media (max-width: 760px) {
+        body.vacnet-welcome-page .ds-has-gear { flex-wrap: wrap; row-gap: 6px; }
+        body.vacnet-welcome-page .ds-has-gear > button.ds-settings-btn { order: 1; margin-left: auto; }
+        body.vacnet-welcome-page .ds-has-gear > .right { order: 2; flex: 1 0 100%; margin-left: 0; justify-content: flex-end; gap: 4px 8px !important; align-items: center; }
+        body.vacnet-welcome-page .PageHeader.ds-has-gear > .right p { margin: 0 !important; font-size: .72rem !important; line-height: 1.2 !important; white-space: nowrap; }
+        body.vacnet-welcome-page .PageHeader.ds-has-gear > .right p.ClipCount { padding-inline: 0 !important; }
+        body.vacnet-welcome-page .ds-has-gear > .right .invitebutton { padding: 0 10px !important; font-size: .74rem !important; min-height: 32px; }
+      }
+      @media (pointer: coarse) { button.ds-settings-btn { width: 44px; height: 44px; } }
+
+      /* ---- Safe areas: notches, rounded corners, gesture bars (all 0 on a desktop) ---- */
+      body.vacnet-enhanced, body.vacnet-welcome-page { box-sizing: border-box; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+      #vacnet-toast-stack { right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+
+      /* ---- Windows become full-width sheets on narrow screens ---- */
+      @media (max-width: 640px) {
+        dialog#vacnet-settings-dialog, dialog.ds-dialog { box-sizing: border-box; width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 12px) !important; margin: auto 0 0 !important; border-radius: 18px 18px 0 0 !important; border-bottom-width: 0 !important; }
+        dialog#vacnet-settings-dialog .demoscope-settings-shell, dialog.ds-dialog .demoscope-settings-shell { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+      }
+      @media (max-height: 540px) and (pointer: coarse) {
+        dialog#vacnet-settings-dialog, dialog.ds-dialog { max-height: calc(100dvh - 8px) !important; width: min(680px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important; }
+      }
+
+      /* ---- Touch: comfortable targets, no focus-zoom on iOS, no hover-only hints ---- */
+      @media (pointer: coarse) {
+        dialog#vacnet-settings-dialog :is(button, select, input:not([type="checkbox"]):not([type="range"])),
+        dialog.ds-dialog :is(button, select, input:not([type="checkbox"]):not([type="range"])) { min-height: 44px; font-size: 16px !important; }
+        dialog#vacnet-settings-dialog .demoscope-settings-close, dialog.ds-dialog .demoscope-settings-close { width: 44px; height: 44px; }
+        dialog#vacnet-settings-dialog .demoscope-settings-toggle, dialog.ds-dialog .demoscope-settings-toggle { min-height: 44px; }
+        dialog#vacnet-settings-dialog .demoscope-settings-toggle input[type="checkbox"], dialog.ds-dialog .demoscope-settings-toggle input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 auto; }
+        dialog#vacnet-settings-dialog input[type="range"], dialog.ds-dialog input[type="range"] { min-height: 32px; }
+        dialog.ds-dialog .ds-seg button { min-height: 42px; padding-inline: 14px; }
+        .ds-nd-chip { min-height: 42px; }
+        .ds-nd-mode { min-height: 64px; }
+        .demoscope-account-name-toggle, .demoscope-invite-eye { min-width: 44px; min-height: 44px; }
+        .vacnet-language-trigger { min-height: 44px; }
+        .vacnet-language-option { min-height: 44px; }
+        .vacnet-enhanced :is(.submitverdictbutton, .backbutton) { min-height: 52px; }
+        #vacnet-enhance-bar button { min-height: 44px; }
+        #vacnet-seek { height: 30px; touch-action: pan-y; }
+        #vacnet-shift-speed select { min-height: 44px; font-size: 16px; }
+        body.vacnet-welcome-page .intro-page-button .SecondaryButton { min-height: 56px; }
+      }
+      /* keyboard-only hints mean nothing without a keyboard */
+      @media (hover: none) and (pointer: coarse) {
+        #vacnet-controls .vacnet-hints, #vacnet-shift-speed .vacnet-bar-hint,
+        .vacnet-enhanced .vacnet-verdict-key, .vacnet-enhanced .vacnet-proceed-kbd, .vacnet-enhanced .vacnet-cancel-kbd,
+        #vacnet-enhance-bar button kbd, body.vacnet-welcome-page .demoscope-welcome-key-hints, .demoscope-invite-kbd { display: none !important; }
+        .vacnet-cheating-task .verdictbutton label[data-ds-key]::before { display: none !important; }
+      }
+
+      /* ==== Review page layout (Valve's .review-layout and the classic two-column form) ====
+         Valve sizes the player and the panel for a wide window only (panel >= 480px, player gets
+         what is left, which is 0 on a phone), so the variables it uses are re-derived here. */
+      @media (max-width: 900px), (pointer: coarse) and (orientation: portrait) and (max-width: 1180px) {
+        body.vacnet-enhanced:has(.review-layout) { height: auto !important; min-height: 100dvh; overflow-y: auto !important; overflow-x: clip; }
+        .vacnet-enhanced .page-container { container-type: normal !important; flex: 1 0 auto !important; min-height: auto !important; }
+        .vacnet-enhanced .review-layout {
+          --space-pad: calc(20px + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
+          --player-w: min(calc(100vw - var(--space-pad)), calc((100dvh - 160px) * var(--video-ratio, 1.7778)));
+          display: flex !important; flex-direction: column; align-items: center; justify-content: flex-start; gap: 12px; width: 100%;
+        }
+        .vacnet-enhanced .review-layout > .video-column { flex: 0 0 auto; width: var(--player-w); max-width: 100%; }
+        .vacnet-enhanced .review-layout .videocontainer { width: var(--player-w) !important; height: calc(var(--player-w) / (var(--video-ratio, 1.7778)) + var(--controls-h, 54px)) !important; min-height: 0 !important; }
+        .vacnet-enhanced .review-layout > .verdict-column { align-self: stretch; width: 100% !important; max-width: 100% !important; min-width: 0 !important; flex: 0 0 auto !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+      }
+      /* A touch device held sideways: video and panel side by side, panel scrolls on its own */
+      @media (pointer: coarse) and (orientation: landscape) and (min-width: 640px) and (max-width: 1180px) {
+        body.vacnet-enhanced { height: auto !important; min-height: 100dvh; max-height: none; overflow-y: auto !important; overflow-x: clip; }
+        .vacnet-enhanced .page-container { overflow: hidden; height: max(250px, calc(100dvh - 56px)) !important; padding-block: 8px !important; padding-inline: max(10px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-right, 0px)) !important; }
+        .vacnet-enhanced .page-container { container-type: size !important; flex: 0 0 auto !important; min-height: 0 !important; }
+        .vacnet-enhanced .review-layout {
+          --panel-w: clamp(290px, 40vw, 460px);
+          --player-w: min(100cqw - var(--panel-w) - var(--space-l, 10px), (100cqh - var(--controls-h, 54px)) * var(--video-ratio, 1.7778));
+          display: grid !important; flex-direction: initial; align-items: initial; justify-content: center; width: auto; gap: 10px;
+        }
+        .vacnet-enhanced .review-layout > .video-column { flex: initial; width: auto; max-width: none; }
+        .vacnet-enhanced .review-layout .videocontainer { width: var(--player-w) !important; height: calc(var(--player-w) / (var(--video-ratio, 1.7778)) + var(--controls-h, 54px)) !important; min-height: 0 !important; }
+        .vacnet-enhanced .review-layout > .verdict-column { width: 100% !important; min-width: 0 !important; max-width: none !important; flex: none !important; height: 100% !important; max-height: 100% !important; overflow-y: auto !important; }
+        .vacnet-enhanced .flex-row-wrap { flex-wrap: nowrap !important; overflow: hidden; gap: 10px !important; height: 100%; }
+        .vacnet-enhanced .flex-row-wrap > .verdict-column, .vacnet-enhanced .flex-row-wrap > .verdict-column.size-for-column { width: clamp(290px, 40vw, 460px) !important; min-width: 0 !important; max-width: none !important; flex: 0 0 clamp(290px, 40vw, 460px) !important; height: 100% !important; max-height: 100% !important; overflow-y: auto !important; }
+        .vacnet-enhanced .flex-row-wrap > .video-column { flex: 1 1 auto; min-width: 0; }
+        .vacnet-enhanced .PageHeader { padding-block: 4px !important; }
+        .vacnet-enhanced .PageHeader .CSLogo { max-height: 28px; width: auto; }
+      }
+      /* Hinged folds (browsers that expose viewport segments): never put content under the hinge */
+      @media (horizontal-viewport-segments: 2) {
+        .vacnet-enhanced .review-layout { --hinge: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)); column-gap: var(--hinge) !important; }
+      }
+      @media (vertical-viewport-segments: 2) {
+        .vacnet-enhanced .review-layout { --hinge: calc(env(viewport-segment-top 0 1, 0px) - env(viewport-segment-bottom 0 0, 0px)); row-gap: var(--hinge) !important; }
+      }
+      @media (max-width: 640px), (max-height: 540px) {
+        .vacnet-enhanced .video-js .vjs-start-message { padding: 8px; }
+        .vacnet-enhanced .video-js .vjs-start-message .card { padding: 12px; gap: 8px; }
+        .vacnet-enhanced .video-js .vjs-start-message h2 { font-size: 1rem; }
+        .vacnet-enhanced .video-js .vjs-start-message ul { gap: 5px; padding-left: 18px; font-size: .78rem; line-height: 1.35; }
+        .vacnet-enhanced .video-js .vjs-start-message button { min-height: 44px; }
+      }
+      @media (max-width: 400px) {
+        body:not(.vacnet-welcome-page).vacnet-enhanced .PageHeader { flex-wrap: nowrap !important; gap: 6px; padding-inline: 10px !important; }
+        body:not(.vacnet-welcome-page).vacnet-enhanced .PageHeader .right { gap: 6px !important; flex-wrap: nowrap !important; }
+        .vacnet-enhanced .PageHeader .invitebutton { padding: 0 10px !important; font-size: .72rem !important; white-space: nowrap; }
+        .vacnet-enhanced .PageHeader .CSLogo { max-width: 78px; height: auto; }
+        button.ds-settings-btn { margin-left: 2px; }
+      }
+      /* The speed bar must never push the page wider than the screen */
+      @media (max-width: 480px) {
+        #vacnet-shift-speed { flex-wrap: wrap; row-gap: 8px; }
+        #vacnet-shift-speed .vacnet-touch-boost { flex: 1 1 100%; margin-left: 0; }
+      }
+
+      /* ---- Speed-up button (replaces holding Shift) ---- */
+      .vacnet-touch-boost { display: none; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1px solid rgba(242,163,58,.5); border-radius: 10px; background: rgba(242,163,58,.12); color: #ffb654; font: 700 .85rem var(--ss-font, system-ui, sans-serif); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      .vacnet-touch-boost.is-active { background: #f2a33a; color: #1a1206; }
+      @media (pointer: coarse) { .vacnet-touch-boost { display: inline-flex; } }
+
+      /* ---- Tap on a formatted counter shows the exact value (touch has no hover) ---- */
+      .ds-numtip { position: fixed; z-index: 2147483644; max-width: min(320px, calc(100vw - 24px)); padding: 7px 11px; border: 1px solid rgba(242,163,58,.5); border-radius: 9px; background: #10161f; color: #fff; font: 700 .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 12px 30px rgba(0,0,0,.45); pointer-events: none; overflow-wrap: anywhere; }
+    `;
+    (document.head || document.documentElement).append(style);
+  }
+
+  function installSettingsButton() {
+    if (document.querySelector(".ds-settings-btn")) return;
+    const header = document.querySelector(".PageHeader");
+    if (!header) return;
+    const label = settingText("settingsTitle");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ds-settings-btn demoscope-settings-trigger";
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.innerHTML = MOBILE_GEAR_SVG;
+    button.addEventListener("click", () => {
+      installSettingsUi(); // builds the window and binds the keyboard shortcut (idempotent)
+      openSettingsDialog(button);
+    });
+    // A direct child of the header, so a narrow header can keep it beside the logo
+    // (the right-hand group of a signed-in header is long and wraps onto its own row).
+    header.classList.add("ds-has-gear");
+    header.append(button);
+  }
+
+  let numTip = null;
+  let numTipTimer = 0;
+  function hideNumberTip() {
+    window.clearTimeout(numTipTimer);
+    if (numTip) { numTip.remove(); numTip = null; }
+  }
+
+  // Number display shows the exact value in a tooltip on hover; touch screens tap instead.
+  function installTouchExactValue() {
+    if (!window.matchMedia?.("(hover: none)").matches) return;
+    if (document.documentElement.dataset.dsTipBound === "1") return;
+    document.documentElement.dataset.dsTipBound = "1";
+    document.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const counter = target?.closest(".PageHeader .ClipCount, .verdict-column .panel-clipcount");
+      const exact = counter && (counter.title || counter.querySelector("b[title]")?.title);
+      if (!exact) { hideNumberTip(); return; }
+      hideNumberTip();
+      numTip = document.createElement("div");
+      numTip.className = "ds-numtip";
+      numTip.setAttribute("role", "status");
+      numTip.textContent = exact;
+      document.body.append(numTip);
+      const rect = counter.getBoundingClientRect();
+      const width = numTip.offsetWidth;
+      numTip.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+      numTip.style.top = `${Math.min(window.innerHeight - numTip.offsetHeight - 8, rect.bottom + 8)}px`;
+      numTipTimer = window.setTimeout(hideNumberTip, 2600);
+    }, true);
+    window.addEventListener("scroll", hideNumberTip, { passive: true, capture: true });
+  }
+
+  function installMobileUi() {
+    if (!BOOT.customized) return; // pages DemoScope leaves alone stay untouched
+    ensureMobileStyles();
+    installSettingsButton();
+    installTouchExactValue();
+  }
+
+  // ---------------------------------------------------------------------------
   // Shared look of the DemoScope sub-windows (hotkeys, animations)
   // ---------------------------------------------------------------------------
   function ensureDemoscopeDialogStyles() {
@@ -2016,7 +3687,7 @@
       .ds-seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid rgba(226,235,246,.12); border-radius: 10px; background: #0e131b; }
       .ds-seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #9aa8bb; font: 650 .76rem system-ui, sans-serif; cursor: pointer; }
       .ds-seg button.is-selected { background: rgba(242,163,58,.16); color: #ffb654; }
-      .ds-an-speed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; color: #c4cedb; }
+      .ds-an-speed { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: #c4cedb; }
       .ds-an-note { margin: 12px 0 0 !important; }
       .ds-an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
       .ds-an-card { display: grid; gap: 4px; padding: 10px; text-align: left; border: 1px solid rgba(226,235,246,.12); border-radius: 12px; background: #0e131b; color: #e8edf5; font: inherit; cursor: pointer; transition: border-color 140ms ease, background 140ms ease, transform 140ms ease; }
@@ -2385,6 +4056,11 @@
         ? `${settingText(`anStyle_${animStyle()}`)} · ${settingText(ANIM_SPEED_LABEL_KEYS[animSpeedKey()])}`
         : settingText("anSummaryOff");
     }
+    const numbers = dialog.querySelector('[data-ds-summary="numbers"]');
+    if (numbers) {
+      const cfg = ndSettings();
+      numbers.textContent = cfg.enabled ? settingText(`ndMode${cfg.mode[0].toUpperCase()}${cfg.mode.slice(1)}`) : settingText("anSummaryOff");
+    }
   }
 
   function installExtraSettingsSections(settingsDialog) {
@@ -2418,6 +4094,7 @@
     head.after(
       entry("hotkeys", "hkTitle", "hkOpenNote", "hkOpenButton", openHotkeysDialog),
       entry("animations", "anTitle", "anOpenNote", "anOpenButton", openAnimationsDialog),
+      entry("numbers", "ndTitle", "ndOpenNote", "ndOpenButton", openNumbersDialog),
     );
 
     // The old "settings key" block is replaced by the Hotkeys window; its reset
@@ -2683,27 +4360,8 @@
     }
   }
 
-  function installWelcomePage() {
-    const intro = document.querySelector(".intro-text-container");
-    const firstParagraph = intro?.querySelector(".intro-text-p");
-    const continueLink = document.querySelector(".intro-page-button a.SecondaryButton");
-    if (!(intro instanceof HTMLElement) || !(firstParagraph instanceof HTMLElement) || !(continueLink instanceof HTMLAnchorElement)) return false;
-    if (document.body.dataset.demoscopeWelcomeReady === "1") return true;
-
-    const selectedLocale = getSavedLocale();
-    if (selectedLocale && Object.values(SUPPORTED_LOCALES).includes(selectedLocale)) {
-      const steamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === selectedLocale);
-      const currentUrl = new URL(location.href);
-      if (steamLanguage && currentUrl.searchParams.get("l") !== steamLanguage) {
-        currentUrl.searchParams.set("l", steamLanguage);
-        location.replace(currentUrl.href);
-        return true;
-      }
-    }
-
-    document.body.dataset.demoscopeWelcomeReady = "1";
-    document.body.classList.add("vacnet-enhanced", "vacnet-welcome-page");
-
+  function ensureWelcomePageStyle() {
+    if (document.getElementById("demoscope-welcome-page-style")) return;
     const style = document.createElement("style");
     style.id = "demoscope-welcome-page-style";
     style.textContent = `
@@ -2740,6 +4398,187 @@
       @media(prefers-reduced-motion:reduce) { body.vacnet-welcome-page .intro-page-button .SecondaryButton { transition:none !important; } }
     `;
     (document.head || document.documentElement).append(style);
+    if (!document.getElementById("demoscope-welcome-header-style")) {
+      const header = document.createElement("style");
+      header.id = "demoscope-welcome-header-style";
+      header.textContent = `
+        @media (max-width: 760px) {
+          body.vacnet-welcome-page .PageHeader { height:auto !important; min-height:58px; flex-wrap:wrap; row-gap:6px; padding-block:8px !important; }
+          body.vacnet-welcome-page .PageHeader .right { flex-wrap:wrap; justify-content:flex-end; gap:6px 12px; margin-left:auto; min-width:0; max-width:100%; }
+        }
+      `;
+      (document.head || document.documentElement).append(header);
+    }
+  }
+
+  function mountWelcomeToolbar(intro) {
+    const toolbar = document.createElement("div");
+    toolbar.className = "demoscope-welcome-toolbar";
+    toolbar.innerHTML = '<div class="demoscope-welcome-identity"><img class="demoscope-welcome-logo" alt="VACNet Labeling Portal"><span class="demoscope-welcome-brand">DEMOSCOPE</span></div><div class="vacnet-language-picker demoscope-welcome-language" title="' + escapeHtml(tr("language")) + '">' + buildLanguageOptions() + '</div>';
+    toolbar.querySelector(".demoscope-welcome-logo").src = VACNET_LOGO_DATA_URI;
+    intro.prepend(toolbar);
+  }
+
+  function handleWelcomeLocaleSelect(locale) {
+    const nextUrl = new URL(location.href);
+    if (locale === "auto") {
+      try {
+        localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+        localStorage.removeItem(EMPTY_QUEUE_LOCALE_KEY);
+        localStorage.setItem(LANGUAGE_AUTO_STORAGE_KEY, "true");
+      } catch { /* Query parameter still applies the browser language. */ }
+      const browserLocale = getBrowserLocale() || "en";
+      const browserSteamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === browserLocale) || "english";
+      nextUrl.searchParams.set("l", browserSteamLanguage);
+    } else if (locale && Object.values(SUPPORTED_LOCALES).includes(locale)) {
+      try {
+        localStorage.removeItem(LANGUAGE_AUTO_STORAGE_KEY);
+        localStorage.removeItem(EMPTY_QUEUE_LOCALE_KEY);
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
+      } catch { /* Query parameter still applies the selection. */ }
+      const steamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === locale);
+      if (steamLanguage) nextUrl.searchParams.set("l", steamLanguage);
+    } else return;
+    location.assign(nextUrl.href);
+  }
+
+  function ensureLoggedOutPageStyle() {
+    if (document.getElementById("demoscope-logged-out-style")) return;
+    const extra = document.createElement("style");
+    extra.id = "demoscope-logged-out-style";
+    extra.textContent = `
+      body.vacnet-logged-out-page .PageHeader > p { margin:0 !important; font-size:.8125rem !important; line-height:1.35 !important; }
+      body.vacnet-logged-out-page .PageHeader > p a { color:#cfd8e3 !important; font-weight:500; text-decoration:underline; text-underline-offset:3px; border-radius:4px; }
+      body.vacnet-logged-out-page .PageHeader > p a:hover { color:#f2a33a !important; }
+      body.vacnet-logged-out-page .PageHeader > p a:focus-visible { outline:2px solid #56b8ff; outline-offset:3px; }
+      body.vacnet-logged-out-page .intro-text-p:first-of-type { margin-bottom:12px !important; }
+    `;
+    (document.head || document.documentElement).append(extra);
+  }
+
+  // Replaces Valve's notice with the translated one: sentence 1 (with {brand} kept bold in
+  // every language) in the original paragraph, sentence 2 in a paragraph of its own.
+  function setTranslatedIntro(paragraph, introKey, secondKey) {
+    const [before, after] = tr(introKey).split("{brand}");
+    const brand = document.createElement("b");
+    brand.textContent = "VACNet";
+    paragraph.replaceChildren(before, brand, after ?? "");
+    const second = document.createElement("p");
+    second.className = "intro-text-p";
+    second.textContent = tr(secondKey);
+    paragraph.after(second);
+  }
+
+  // Invitation confirmation page (/vacnet/acceptinvite?invite=<token>) for a signed-in
+  // account. Valve's message depends on the outcome ("this account already has access", ...)
+  // and Valve already localizes it for the ?l= language, so the message and the button are
+  // kept exactly as written and no link is touched; only the DemoScope card (with the
+  // language picker) is put around them. This address handles a one-time invitation, so it
+  // is never re-requested automatically just to change ?l=; only an explicit choice in the
+  // picker reloads it.
+  function installAcceptInvitePage() {
+    const intro = document.querySelector(".intro-text-container");
+    if (!(intro instanceof HTMLElement)) return false;
+    if (document.body.dataset.demoscopeAcceptReady === "1") return true;
+    document.body.dataset.demoscopeAcceptReady = "1";
+    document.body.classList.add("vacnet-enhanced", "vacnet-welcome-page", "vacnet-accept-invite-page");
+
+    ensureWelcomePageStyle();
+    const buttonRow = document.querySelector(".intro-page-button");
+    if (buttonRow) intro.after(buttonRow);
+    mountWelcomeToolbar(intro);
+    installLanguageSelector(intro, handleWelcomeLocaleSelect);
+    return true;
+  }
+
+  // Invitation landing page (/vacnet/join?invite=<token>). Valve shows an invitation notice
+  // and a gray Login button whose link carries the invite token through the Steam login
+  // (goto=...acceptinvite?invite=<token>). The token differs for every invitation, so no
+  // link on this page is ever rewritten. The notice is only replaced by the translated one
+  // when the page really is the invitation state (the button leads to acceptinvite); any
+  // other message from Valve is left exactly as written, just in the DemoScope card.
+  function installJoinPage() {
+    const intro = document.querySelector(".intro-text-container");
+    const paragraph = intro?.querySelector(".intro-text-p");
+    const loginButton = document.querySelector(".intro-page-button a.SecondaryButton");
+    if (!(intro instanceof HTMLElement) || !(paragraph instanceof HTMLElement) || !(loginButton instanceof HTMLAnchorElement)) return false;
+    if (document.body.dataset.demoscopeJoinReady === "1") return true;
+    document.body.dataset.demoscopeJoinReady = "1";
+    document.body.classList.add("vacnet-enhanced", "vacnet-welcome-page", "vacnet-logged-out-page", "vacnet-join-page");
+
+    ensureWelcomePageStyle();
+    ensureLoggedOutPageStyle();
+
+    if (/acceptinvite/i.test(loginButton.href)) {
+      setTranslatedIntro(paragraph, "joinIntro", "joinSteam");
+      const loginLabel = tr("loggedOutLogin");
+      loginButton.textContent = loginLabel;
+      for (const link of document.querySelectorAll('.PageHeader a[href*="/vacnet/login"]')) link.textContent = loginLabel;
+    }
+
+    intro.after(loginButton.parentElement);
+    mountWelcomeToolbar(intro);
+    installLanguageSelector(intro, handleWelcomeLocaleSelect);
+    return true;
+  }
+
+  // Signed-out visitors get an English-only notice and a bare "Login" link from Valve.
+  // Dress that page like the welcome card (same toolbar, language picker and button)
+  // and translate it. The login link itself is Valve's own and is not changed.
+  function installLoggedOutPage() {
+    const intro = document.querySelector(".intro-text-container");
+    const paragraph = intro?.querySelector(".intro-text-p");
+    const loginLink = document.querySelector('.PageHeader a[href*="/vacnet/login"]');
+    if (!(intro instanceof HTMLElement) || !(paragraph instanceof HTMLElement) || !(loginLink instanceof HTMLAnchorElement)) return false;
+    if (document.querySelector(".intro-page-button a.SecondaryButton")) return false; // signed-in welcome page
+    if (document.body.dataset.demoscopeLoggedOutReady === "1") return true;
+    document.body.dataset.demoscopeLoggedOutReady = "1";
+    document.body.classList.add("vacnet-enhanced", "vacnet-welcome-page", "vacnet-logged-out-page");
+
+    ensureWelcomePageStyle();
+    ensureLoggedOutPageStyle();
+
+    setTranslatedIntro(paragraph, "loggedOutIntro", "loggedOutInvite");
+
+    const loginLabel = tr("loggedOutLogin");
+    loginLink.textContent = loginLabel;
+    const button = document.createElement("a");
+    button.className = "SecondaryButton";
+    button.href = loginLink.href;
+    button.textContent = loginLabel;
+    const buttonRow = document.createElement("div");
+    buttonRow.className = "intro-page-button";
+    buttonRow.append(button);
+    intro.after(buttonRow);
+
+    mountWelcomeToolbar(intro);
+    installLanguageSelector(intro, handleWelcomeLocaleSelect);
+    return true;
+  }
+
+  function installWelcomePage() {
+    const intro = document.querySelector(".intro-text-container");
+    const firstParagraph = intro?.querySelector(".intro-text-p");
+    const continueLink = document.querySelector(".intro-page-button a.SecondaryButton");
+    if (!(intro instanceof HTMLElement) || !(firstParagraph instanceof HTMLElement) || !(continueLink instanceof HTMLAnchorElement)) return false;
+    if (document.body.dataset.demoscopeWelcomeReady === "1") return true;
+
+    const selectedLocale = getSavedLocale();
+    if (selectedLocale && Object.values(SUPPORTED_LOCALES).includes(selectedLocale)) {
+      const steamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === selectedLocale);
+      const currentUrl = new URL(location.href);
+      if (steamLanguage && currentUrl.searchParams.get("l") !== steamLanguage) {
+        currentUrl.searchParams.set("l", steamLanguage);
+        BOOT.holdForNavigation();
+        location.replace(currentUrl.href);
+        return true;
+      }
+    }
+
+    document.body.dataset.demoscopeWelcomeReady = "1";
+    document.body.classList.add("vacnet-enhanced", "vacnet-welcome-page");
+
+    ensureWelcomePageStyle();
 
     const greetingNode = firstParagraph.firstChild;
     if (greetingNode?.nodeType === Node.TEXT_NODE && greetingNode.textContent.trim()) {
@@ -2755,11 +4594,7 @@
       }
     }
 
-    const toolbar = document.createElement("div");
-    toolbar.className = "demoscope-welcome-toolbar";
-    toolbar.innerHTML = '<div class="demoscope-welcome-identity"><img class="demoscope-welcome-logo" alt="VACNet Labeling Portal"><span class="demoscope-welcome-brand">DEMOSCOPE</span></div><div class="vacnet-language-picker demoscope-welcome-language" title="' + escapeHtml(tr("language")) + '">' + buildLanguageOptions() + '</div>';
-    toolbar.querySelector(".demoscope-welcome-logo").src = VACNET_LOGO_DATA_URI;
-    intro.prepend(toolbar);
+    mountWelcomeToolbar(intro);
     const activeSteamLanguage = new URL(location.href).searchParams.get("l");
     if (activeSteamLanguage) {
       for (const pageLink of [continueLink, document.querySelector(".PageHeader .invitebutton")]) {
@@ -2771,28 +4606,7 @@
         }
       }
     }
-    installLanguageSelector(intro, (locale) => {
-      const nextUrl = new URL(location.href);
-      if (locale === "auto") {
-        try {
-          localStorage.removeItem(LANGUAGE_STORAGE_KEY);
-          localStorage.removeItem(EMPTY_QUEUE_LOCALE_KEY);
-          localStorage.setItem(LANGUAGE_AUTO_STORAGE_KEY, "true");
-        } catch { /* Query parameter still applies the browser language. */ }
-        const browserLocale = getBrowserLocale() || "en";
-        const browserSteamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === browserLocale) || "english";
-        nextUrl.searchParams.set("l", browserSteamLanguage);
-      } else if (locale && Object.values(SUPPORTED_LOCALES).includes(locale)) {
-        try {
-          localStorage.removeItem(LANGUAGE_AUTO_STORAGE_KEY);
-          localStorage.removeItem(EMPTY_QUEUE_LOCALE_KEY);
-          localStorage.setItem(LANGUAGE_STORAGE_KEY, locale);
-        } catch { /* Query parameter still applies the selection. */ }
-        const steamLanguage = Object.keys(SUPPORTED_LOCALES).find((key) => SUPPORTED_LOCALES[key] === locale);
-        if (steamLanguage) nextUrl.searchParams.set("l", steamLanguage);
-      } else return;
-      location.assign(nextUrl.href);
-    });
+    installLanguageSelector(intro, handleWelcomeLocaleSelect);
 
     const keyHints = document.createElement("span");
     keyHints.className = "demoscope-welcome-key-hints";
@@ -2829,21 +4643,24 @@
     if (!(intro instanceof HTMLElement) || !(link instanceof HTMLElement) || !(copyButton instanceof HTMLButtonElement)) return false;
     if (document.body.dataset.demoscopeInviteReady === "1") return true;
     document.body.dataset.demoscopeInviteReady = "1";
+    window.scrollTo(window.scrollX > 0 ? 0 : window.scrollX, window.scrollY);
     document.body.classList.add("vacnet-enhanced", "vacnet-invite-page");
+    document.documentElement.classList.add("demoscope-invite-page");
     hideSiteFooter();
 
     const style = document.createElement("style");
     style.textContent = `
+      html.demoscope-invite-page, body.vacnet-invite-page { max-width:100% !important; overflow-x:clip !important; }
       body.vacnet-invite-page { min-height:100vh; background:radial-gradient(ellipse at 50% 0%,#182331 0,#090c12 48rem,#07090d 100%) !important; color:#f4f7fb !important; font-family:system-ui,-apple-system,"Segoe UI",sans-serif !important; }
       body.vacnet-invite-page footer.footer-container { display:none !important; }
       body.vacnet-invite-page .invitebutton { text-decoration:none !important; }
-      body.vacnet-invite-page .PageContents { display:flex !important; flex-direction:column !important; align-items:center !important; width:100% !important; max-width:none !important; min-height:calc(100vh - 58px) !important; box-sizing:border-box !important; }
+      body.vacnet-invite-page .PageContents { display:flex !important; flex-direction:column !important; align-items:center !important; width:100% !important; max-width:none !important; min-width:0 !important; min-height:calc(100vh - 58px) !important; box-sizing:border-box !important; }
       body.vacnet-invite-page .demoscope-custom-footer[hidden] { display:none !important; }
       body.vacnet-invite-page .demoscope-custom-footer { display:flex !important; flex-direction:column !important; align-items:center !important; gap:9px !important; width:100% !important; margin-top:auto !important; padding:15px 20px 12px !important; box-sizing:border-box !important; background:rgba(20,27,37,.94) !important; color:#8290a2 !important; text-align:center !important; }
       body.vacnet-invite-page .demoscope-custom-footer p.demoscope-footer-copyright { max-width:1100px !important; margin:0 !important; color:#8290a2 !important; font:400 .68rem/1.45 var(--ss-font,system-ui,-apple-system,"Segoe UI",sans-serif) !important; font-weight:400 !important; }
       body.vacnet-invite-page .vaclive-logo { display:none !important; }
-      body.vacnet-invite-page .intro-text-container { width:min(680px,calc(100% - 32px)) !important; max-width:none !important; margin:clamp(28px,7vh,76px) auto 36px !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important; }
-      .demoscope-invite-card { width:100%; margin:0 auto; padding:clamp(22px,4vw,38px); box-sizing:border-box; border:1px solid rgba(226,235,246,.14); border-radius:18px; background:linear-gradient(145deg,rgba(20,27,37,.97),rgba(10,14,21,.97)); box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035); }
+      body.vacnet-invite-page .intro-text-container { flex:0 1 auto !important; width:min(680px,calc(100vw - 32px),100%) !important; max-width:calc(100vw - 24px) !important; min-width:0 !important; margin:clamp(28px,7vh,76px) auto 36px !important; padding:0 !important; border:0 !important; background:transparent !important; box-shadow:none !important; box-sizing:border-box !important; }
+      .demoscope-invite-card { width:min(680px,calc(100vw - 32px),100%); max-width:100%; min-width:0; margin:clamp(28px,7vh,76px) auto 36px; padding:clamp(22px,4vw,38px); box-sizing:border-box; border:1px solid rgba(226,235,246,.14); border-radius:18px; background:linear-gradient(145deg,rgba(20,27,37,.97),rgba(10,14,21,.97)); box-shadow:0 28px 80px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035); }
       .demoscope-invite-card h1 { margin:0 0 8px; color:#f6f8fb; font-size:clamp(1.35rem,3vw,1.8rem); line-height:1.2; }
       .demoscope-invite-card .demoscope-invite-intro { margin:0 0 24px; color:#a7b2c1; line-height:1.6; }
       .demoscope-invite-linkrow { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 10px 10px 15px; border:1px solid rgba(226,235,246,.14); border-radius:12px; background:#090c12; }
@@ -2861,16 +4678,36 @@
       .demoscope-invite-rules ul { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
       .demoscope-invite-rules li { display:flex; gap:12px; align-items:flex-start; color:#c5cfdb; line-height:1.5; font-size:.92rem; }
       .demoscope-invite-rules li::before { content:""; flex:0 0 7px; width:7px; height:7px; margin-top:.5em; border-radius:50%; background:#f2a33a; box-shadow:0 0 12px rgba(242,163,58,.5); }
-      .demoscope-invite-bottom { display:flex; justify-content:space-between; align-items:center; gap:14px; margin-top:20px; }
-      .demoscope-invite-bottom .vacnet-language-picker { position:relative; }
-      .demoscope-invite-bottom .vacnet-language-trigger { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 11px; border:1px solid rgba(226,235,246,.15); border-radius:999px; background:#141b25; color:#e7edf5; cursor:pointer; }
+      .demoscope-invite-bottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; min-width:0; margin-top:20px; }
+      .demoscope-invite-bottom .vacnet-language-picker { position:relative; flex:0 0 auto; min-width:0; }
+      .demoscope-invite-bottom .vacnet-language-trigger { display:inline-flex; align-items:center; justify-content:flex-start; flex:0 0 auto; width:max-content; max-width:100%; white-space:nowrap; gap:8px; min-height:40px; padding:0 11px; border:1px solid rgba(226,235,246,.15); border-radius:999px; background:#141b25; color:#e7edf5; cursor:pointer; }
+      .demoscope-invite-bottom .vacnet-language-current-label { display:block; flex:0 1 auto; min-width:0; width:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      .demoscope-invite-bottom .vacnet-language-chevron { display:block; flex:0 0 12px; width:12px; height:12px; }
       .demoscope-invite-bottom .vacnet-language-flag { display:block !important; flex:0 0 20px !important; width:20px !important; height:14px !important; border-radius:2px; overflow:hidden; }
       .demoscope-invite-bottom .vacnet-language-options { position:fixed; z-index:2147483646; max-height:55vh; overflow:auto; padding:5px; border:1px solid rgba(226,235,246,.18); border-radius:12px; background:#10151e; box-shadow:0 18px 48px #0009; }
       .demoscope-invite-bottom .vacnet-language-option { display:flex; align-items:center; gap:10px; width:100%; min-height:36px; padding:6px 9px; border:0; border-radius:7px; background:transparent; color:#d6deea; text-align:left; cursor:pointer; }
       .demoscope-invite-bottom .vacnet-language-option:hover,.demoscope-invite-bottom .vacnet-language-option[aria-selected="true"] { background:#222d3b; color:#ffb654; }
       .demoscope-invite-bottom .SecondaryButton { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 20px; border:1px solid rgba(226,235,246,.15); border-radius:10px; background:#18212d; color:#e7edf5 !important; text-decoration:none !important; font-weight:650; }
       .demoscope-invite-bottom .SecondaryButton:hover { border-color:rgba(242,163,58,.5); }
-      @media(max-width:520px) { body.vacnet-invite-page .intro-text-container { width:calc(100% - 24px) !important; margin:20px auto !important; } .demoscope-invite-card { padding:20px 16px; } .demoscope-invite-tools { align-items:stretch; flex-direction:column; } .demoscope-invite-copy { width:100%; } .demoscope-invite-rules { padding:15px 13px; } }
+      @media(max-width:520px) {
+        .ds-an-speed { align-items:stretch; }
+        .ds-an-speed-label { flex:0 0 100%; }
+        .ds-an-speed .ds-seg { display:flex; width:100%; min-width:0; box-sizing:border-box; }
+        .ds-an-speed .ds-seg button { flex:1 1 0; min-width:0; padding:0 5px; white-space:normal; line-height:1.2; }
+        body.vacnet-invite-page .PageContents { min-width:0 !important; }
+        body.vacnet-invite-page .intro-text-container { align-self:center !important; width:min(680px,calc(100vw - 24px),100%) !important; max-width:calc(100vw - 24px) !important; min-width:0 !important; margin:20px auto !important; box-sizing:border-box !important; }
+        .demoscope-invite-card { width:min(680px,calc(100vw - 24px),100%); min-width:0; max-width:100%; margin:20px auto; padding:20px 16px; overflow-wrap:anywhere; }
+        .demoscope-invite-tools { align-items:stretch; flex-direction:column; }
+        .demoscope-invite-copy { width:100%; }
+        .demoscope-invite-rules { padding:15px 13px; }
+      }
+      @media(max-width:1100px) {
+        body.vacnet-enhanced.vacnet-invite-page .PageHeader { display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:8px 12px !important; max-width:100vw !important; box-sizing:border-box !important; }
+        body.vacnet-enhanced.vacnet-invite-page .PageHeader .right { display:flex !important; order:2 !important; flex:1 1 100% !important; width:100% !important; min-width:0 !important; max-width:100% !important; flex-wrap:wrap !important; align-items:center !important; justify-content:center !important; gap:6px 10px !important; box-sizing:border-box !important; }
+        body.vacnet-enhanced.vacnet-invite-page .PageHeader .right > * { min-width:0 !important; max-width:100% !important; }
+        body.vacnet-enhanced.vacnet-invite-page .PageHeader .right .invitebutton { max-width:100% !important; white-space:normal !important; text-align:center !important; line-height:1.25 !important; }
+        body.vacnet-enhanced.vacnet-invite-page .PageHeader .right p { margin:0 !important; white-space:normal !important; overflow-wrap:anywhere !important; }
+      }
       @media(prefers-reduced-motion:no-preference) { .demoscope-invite-card { animation:demoscope-invite-in .35s ease-out both; } @keyframes demoscope-invite-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } } }
     `;
     document.head.append(style);
@@ -2880,7 +4717,8 @@
     card.className = "demoscope-invite-card";
     card.innerHTML = `<h1></h1><p class="demoscope-invite-intro"></p><div class="demoscope-invite-linkrow"><p class="demoscope-invite-link"></p><button class="demoscope-invite-eye" type="button"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg></button></div><div class="demoscope-invite-tools"><label class="demoscope-invite-pref"><input type="checkbox"><span></span></label><button class="demoscope-invite-copy" type="button"></button></div><section class="demoscope-invite-rules"><h2></h2><ul><li data-rule="one"></li><li data-rule="two"></li><li data-rule="three"></li></ul></section><div class="demoscope-invite-bottom"><div class="vacnet-language-picker" title="${tr("language")}">${buildLanguageOptions()}</div></div>`;
     const oldParent = intro.parentElement;
-    intro.before(card);
+    const pageContents = intro.closest(".PageContents") || document.body;
+    pageContents.append(card);
     const privacyNote = document.createElement("p");
     privacyNote.className = "demoscope-invite-note";
     card.querySelector(".demoscope-invite-linkrow").after(privacyNote);
@@ -3338,6 +5176,7 @@
       const url = new URL(location.href);
       if (url.searchParams.get("l") === steamLanguage) return false;
       url.searchParams.set("l", steamLanguage);
+      BOOT.holdForNavigation();
       location.replace(url.href);
       return true;
     } catch { return false; }
@@ -5165,7 +7004,12 @@
 
     #vacnet-submit-loading {
       position: fixed;
-      inset: 0;
+      inset: auto;
+      left: var(--ds-loading-left, 0px);
+      top: var(--ds-loading-top, 0px);
+      width: var(--ds-loading-width, 100vw);
+      height: var(--ds-loading-height, 100dvh);
+      box-sizing: border-box;
       z-index: 2147483646;
       display: flex;
       flex-direction: column;
@@ -5193,8 +7037,11 @@
     }
 
     #vacnet-submit-loading .vacnet-submit-loading-text {
+      max-width: min(92vw, 40rem);
       margin: 0;
       color: #a7b2c1;
+      text-align: center;
+      overflow-wrap: anywhere;
       letter-spacing: 0.01em;
     }
 
@@ -5606,6 +7453,26 @@
     };
 
     setShiftSpeedRef = setShiftSpeed;
+
+    // Touch screens have no Shift key: a press-and-hold button in the speed bar does the same job.
+    const speedBar = document.getElementById("vacnet-shift-speed");
+    if (speedBar && !speedBar.querySelector(".vacnet-touch-boost")) {
+      const boost = document.createElement("button");
+      boost.type = "button";
+      boost.className = "vacnet-touch-boost";
+      const hint = tr("accelerateHint");
+      boost.textContent = `» ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
+      const letGo = () => { boost.classList.remove("is-active"); setShiftSpeedActive(false); };
+      boost.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        try { boost.setPointerCapture(event.pointerId); } catch { /* not all browsers allow it */ }
+        boost.classList.add("is-active");
+        setShiftSpeedActive(true);
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) boost.addEventListener(type, letGo);
+      boost.addEventListener("contextmenu", (event) => event.preventDefault());
+      speedBar.append(boost);
+    }
 
     let rafId = 0;
 
@@ -6148,6 +8015,29 @@
     }
   }
 
+  let submitLoadingViewportSyncBound = false;
+
+  function syncSubmitLoadingViewport() {
+    const viewport = window.visualViewport;
+    const root = document.documentElement;
+    const width = viewport?.width || root.clientWidth || window.innerWidth;
+    const height = viewport?.height || root.clientHeight || window.innerHeight;
+    root.style.setProperty("--ds-loading-left", (viewport?.offsetLeft || 0) + "px");
+    root.style.setProperty("--ds-loading-top", (viewport?.offsetTop || 0) + "px");
+    root.style.setProperty("--ds-loading-width", width + "px");
+    root.style.setProperty("--ds-loading-height", height + "px");
+  }
+
+  function bindSubmitLoadingViewportSync() {
+    syncSubmitLoadingViewport();
+    if (submitLoadingViewportSyncBound) return;
+    submitLoadingViewportSyncBound = true;
+    window.addEventListener("resize", syncSubmitLoadingViewport, { passive: true });
+    window.addEventListener("orientationchange", syncSubmitLoadingViewport, { passive: true });
+    window.visualViewport?.addEventListener("resize", syncSubmitLoadingViewport, { passive: true });
+    window.visualViewport?.addEventListener("scroll", syncSubmitLoadingViewport, { passive: true });
+  }
+
   function showSubmitLoadingOverlay(message = tr("nextClip")) {
     let overlay = document.getElementById("vacnet-submit-loading");
     if (!overlay) {
@@ -6160,8 +8050,10 @@
         <div class="vacnet-submit-spinner" aria-hidden="true"></div>
         <p class="vacnet-submit-loading-text"></p>
       `;
-      (document.body || document.documentElement).appendChild(overlay);
+      document.documentElement.appendChild(overlay);
     }
+
+    bindSubmitLoadingViewportSync();
 
     const text = overlay.querySelector(".vacnet-submit-loading-text");
     if (text) text.textContent = message;
@@ -6396,7 +8288,7 @@
   }
 
   function formatPriorStat(count, label) {
-    return `${label}: ${count ? `${new Intl.NumberFormat(getActiveLocale()).format(count)} ${tr("historyCount")}` : tr("first")}`;
+    return `${label}: ${count ? `${displayNumber(count, "history")} ${tr("historyCount")}` : tr("first")}`;
   }
 
   function buildHistoryListItems(clipEntries, gameEntries, currentSegment) {
@@ -7227,7 +9119,8 @@
     const panelCount = document.querySelector(".verdict-column .panel-clipcount");
     const headerCount = document.querySelector(".PageHeader .ClipCount");
     if (panelCount && headerCount && headerCount.dataset.demoscopeSynced !== "1") {
-      headerCount.innerHTML = panelCount.innerHTML;
+      headerCount.innerHTML = ndOriginalHtml(panelCount);
+      ndApplyCounters();
       headerCount.dataset.demoscopeSynced = "1";
       headerCount.classList.add("demoscope-clipcount-visible");
     }
@@ -7403,23 +9296,75 @@
     observer.observe(inner, { childList: true, subtree: true });
   }
 
+  // Waits (event-driven, at most `timeoutMs`) until the video container and the
+  // verdict form are either both present or both absent.
+  function waitForClipUiToSettle(timeoutMs) {
+    const settled = () => Boolean(getVideoContainer()) === hasVerdictForm();
+    return new Promise((resolve) => {
+      if (settled()) { resolve(); return; }
+      let timer = 0;
+      const finish = () => {
+        observer.disconnect();
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const observer = new MutationObserver(() => { if (settled()) finish(); });
+      observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      timer = window.setTimeout(finish, timeoutMs);
+    });
+  }
+
+  // Stage 2-3 of the startup lifecycle (see the startup shield above): build
+  // the interface, then reveal it. Exactly one run per page load.
+  let initStarted = false;
   async function init() {
-    if (migrateEmptyQueueLanguage()) return;
-    if (syncAutomaticLanguage()) return;
-    if (syncSelectedLanguage()) return;
+    if (initStarted) return;
+    initStarted = true;
+    try {
+      await buildInterface();
+    } catch (error) {
+      // Unexpected failure: hand Valve's own page back instead of a half-built one.
+      recordFailure("init", error);
+      safeStep("restoreOriginalPage", () => disableDemoScope("initError"));
+    } finally {
+      // Covers every early return (welcome, invite, empty queue, disabled...).
+      BOOT.release("init finished");
+    }
+  }
+
+  async function buildInterface() {
+    // acceptinvite consumes a one-time invitation when it is requested, so it is never
+    // re-requested just to change ?l= (neither automatically here nor from the picker).
+    const replayUnsafe = /^\/vacnet\/acceptinvite\/?$/.test(location.pathname);
+    if (!replayUnsafe && migrateEmptyQueueLanguage()) return;
+    if (!replayUnsafe && syncAutomaticLanguage()) return;
+    if (!replayUnsafe && syncSelectedLanguage()) return;
     safeStep("animations", applyAnimationSettings);
     safeStep("polishStyles", ensureUiPolishStyles);
     safeStep("errorCapture", installErrorCapture);
     captureOriginalSkeleton();
-    if (/^\/vacnet\/?$/.test(location.pathname)) {
+    safeStep("numberDisplay", ndInstall);
+    safeStep("mobileUi", installMobileUi);
+    if (/^\/vacnet(?:\/intro)?\/?$/.test(location.pathname)) {
       safeStep("accountName", installAccountNameControl);
       safeStep("settingsUi", installSettingsUi);
-      safeStep("welcomePage", installWelcomePage);
+      safeStep("welcomePage", () => installWelcomePage() || installLoggedOutPage());
       return;
     }
     if (/\/vacnet\/createinvite\/?$/.test(location.pathname)) {
       safeStep("accountName", installAccountNameControl);
       safeStep("invitePage", installInvitePage);
+      return;
+    }
+    if (/^\/vacnet\/join\/?$/.test(location.pathname)) {
+      safeStep("settingsUi", installSettingsUi);
+      safeStep("joinPage", installJoinPage);
+      return;
+    }
+    if (/^\/vacnet\/acceptinvite\/?$/.test(location.pathname)) {
+      safeStep("accountName", installAccountNameControl);
+      safeStep("settingsUi", installSettingsUi);
+      safeStep("acceptInvitePage", installAcceptInvitePage);
       return;
     }
     if (!IS_REVIEW_PAGE) return;
@@ -7430,12 +9375,9 @@
     let hasForm = hasVerdictForm();
     if (hasVideo !== hasForm) {
       // Exactly one of the two is there: give a late-rendered page a moment.
-      const waitUntil = Date.now() + 2000;
-      while (Date.now() < waitUntil && hasVideo !== hasForm) {
-        await new Promise((resolve) => window.setTimeout(resolve, 100));
-        hasVideo = Boolean(getVideoContainer());
-        hasForm = hasVerdictForm();
-      }
+      await waitForClipUiToSettle(2000);
+      hasVideo = Boolean(getVideoContainer());
+      hasForm = hasVerdictForm();
     }
     if (!hasVideo && !hasForm) {
       if (isSubmitPending()) hideSubmitLoadingOverlay();
@@ -7470,6 +9412,11 @@
       return;
     }
 
+    // The interface is built; everything above ran in one task, so the first
+    // paint after this point is the finished page. Reveal it now - the player
+    // is a background component and must not hold the page back.
+    BOOT.release("ready");
+
     try {
       const player = await waitForPlayerAdapter();
       installPlayerEnhancements(player, bounds);
@@ -7484,8 +9431,12 @@
     void finishSubmitLoadingWhenReady();
   }
 
+  // Label for the startup shield (the shield itself is already up; this only
+  // fills in the localized text now that the translation tables exist).
+  safeStep("startupLabel", () => BOOT.setLabel(isSubmitPending() ? tr("nextClip") : tr("loadingInterface")));
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", init, { once: true });
   } else {
     init();
   }
