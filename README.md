@@ -15,7 +15,7 @@ Verdict presets · a clip-aware player · remappable hotkeys · private local hi
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-v1.2.0-3b82f6?style=flat-square)](https://github.com/ebayybe/DemoScope/releases)
+[![Version](https://img.shields.io/badge/version-v1.3.0-3b82f6?style=flat-square)](https://github.com/ebayybe/DemoScope/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-22c55e?style=flat-square)](https://github.com/ebayybe/DemoScope/blob/main/LICENSE)
 [![Userscript](https://img.shields.io/badge/Tampermonkey%20%7C%20Violentmonkey-userscript-f59e0b?style=flat-square)](#installation)
 [![Languages](https://img.shields.io/badge/languages-29-8b5cf6?style=flat-square)](#languages)
@@ -61,13 +61,18 @@ DemoScope upgrades the Counter-Strike VACNet review pages (`counter-strike.net/v
 | **29 languages** | Follows your choice, then Steam's `?l=` setting, then the browser. Picking a language in DemoScope also switches VACNet's own text. |
 | **Sound effects** | Synthesized Web Audio cues with volume, preview and an on/off switch. |
 | **Built to survive redesigns** | Setup steps run in isolation, key elements have fallback lookups, and if the page becomes unrecognizable DemoScope switches itself off and leaves VACNet untouched. One click copies a diagnostics report for bug reports. |
+| **Startup screen** | Appears before initialization on supported pages and fades when DemoScope is ready. A 6-second failsafe restores Valve’s page if initialization stalls. |
+| **Number Display and mobile tools** | Format the labeled-clips counter with locale separators, compact or scientific notation, or named large numbers; configure precision and profiles. Adds touch controls and tap-to-view exact values. |
+| **Login and invite pages** | The signed-out page and /vacnet/intro, /vacnet/join, and /vacnet/acceptinvite receive DemoScope styling and translations. |
+| **Loading position** | The overlay stays centered in the browser’s visible area when the viewport resizes, scrolls, or changes orientation. |
+| **Narrow screens** | The header and invite pages adapt to phone and tablet widths. |
 
 ## Installation
 
 1. Install a userscript manager such as [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/). The script uses `GM_addStyle` and `unsafeWindow`.
 2. [**Install DemoScope**](https://raw.githubusercontent.com/ebayybe/DemoScope/main/DemoScope.user.js) and confirm the installation in your manager.
 3. Sign in to Steam and open [counter-strike.net/vacnet](https://www.counter-strike.net/vacnet/).
-4. Open a review clip. DemoScope loads automatically (the `/vacnet/join` page is excluded).
+4. Open a review clip. DemoScope loads automatically.
 
 Updates arrive through your userscript manager. DemoScope works in Chromium-based browsers and Firefox.
 
@@ -166,6 +171,11 @@ DemoScope is a single self-invoking function (`@run-at document-start`, `@nofram
 | `Settings & animations` | Settings window, sub-windows, sound, indicator animations | `ensureSettingsDialog`, `installExtraSettingsSections`, `ensureAnimationsDialog`, `playUiSound` |
 | `Invite page` | Redesigned page, close button, shortcuts | `installInvitePage`, `installInviteExtras` |
 | `Resilience` | Isolated steps, fallback lookups, switch-off, diagnostics | `safeStep`, `disableDemoScope`, `buildDiagnosticsReport` |
+| `Startup screen` | Appears before initialization on supported pages and fades when DemoScope is ready. A 6-second failsafe restores Valve’s page if initialization stalls. | `buildShield`, `install`, `release` |
+| `Number Display and mobile tools` | Format the labeled-clips counter with locale separators, compact or scientific notation, or named large numbers; configure precision and profiles. Adds touch controls and tap-to-view exact values. | `ndFormat`, `ndInstall`, `ensureNumbersDialog`, `openNumbersDialog`, `installMobileUi`, `installTouchExactValue` |
+| `Login and invite pages` | The signed-out page and /vacnet/intro, /vacnet/join, and /vacnet/acceptinvite receive DemoScope styling and translations. | `installLoggedOutPage`, `installJoinPage`, `installAcceptInvitePage` |
+| `Loading position` | The overlay stays centered in the browser’s visible area when the viewport resizes, scrolls, or changes orientation. | `syncSubmitLoadingViewport`, `bindSubmitLoadingViewportSync` |
+| `Narrow screens` | The header and invite pages adapt to phone and tablet widths. | `ensureWelcomePageStyle`, `ensureLoggedOutPageStyle`, `installMobileUi` |
 | `Bootstrap` | Entry point | `init`, `enhanceLayout` |
 
 </details>
