@@ -15,7 +15,7 @@ Verdict presets · a clip-aware player · remappable hotkeys · private local hi
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-v1.3.0-3b82f6?style=flat-square)](https://github.com/ebayybe/DemoScope/releases)
+[![Version](https://img.shields.io/badge/version-v1.3.1-3b82f6?style=flat-square)](https://github.com/ebayybe/DemoScope/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-22c55e?style=flat-square)](https://github.com/ebayybe/DemoScope/blob/main/LICENSE)
 [![Userscript](https://img.shields.io/badge/Tampermonkey%20%7C%20Violentmonkey-userscript-f59e0b?style=flat-square)](#installation)
 [![Languages](https://img.shields.io/badge/languages-29-8b5cf6?style=flat-square)](#languages)
@@ -50,6 +50,7 @@ DemoScope upgrades the Counter-Strike VACNet review pages (`counter-strike.net/v
 
 | | |
 |---|---|
+| **Holiday & mood** | Automatic and manual holiday themes with a live preview. |
 | **Review workflow** | 5 quick verdict presets on `1`–`5` plus 15 extended combinations, an optional verdict randomizer (off by default), and a safe two-step submit: `Enter` arms, a second `Enter` sends. `Esc` cancels. |
 | **Both task types** | Detects the classic form (aim assist, wallhack, auto-bhop, bot) and the single-question task (“Is the Subject cheating beyond a reasonable doubt?”). The latter gets a compact layout with labelled verdicts on `1`–`3` and a lock indicator that counts down to the end of the clip. |
 | **Clip-aware player** | Seek bar and time readout limited to the clip's start and end, ±5 s jumps, 1/64 s frame stepping, hold-`Shift` speed boost (0.5×–4×), mute and fullscreen shortcuts. |
@@ -66,6 +67,14 @@ DemoScope upgrades the Counter-Strike VACNet review pages (`counter-strike.net/v
 | **Login and invite pages** | The signed-out page and /vacnet/intro, /vacnet/join, and /vacnet/acceptinvite receive DemoScope styling and translations. |
 | **Loading position** | The overlay stays centered in the browser’s visible area when the viewport resizes, scrolls, or changes orientation. |
 | **Narrow screens** | The header and invite pages adapt to phone and tablet widths. |
+
+<!-- DemoScope holiday overview -->
+## Holiday & mood
+
+- Choose Auto, Off or a theme in Settings → Holiday & mood. Toggle animation, decoration and date labels, adjust intensity, or reset the section. Global reset also restores these options.
+- Automatic dates use local time. Black Friday runs from the fourth Thursday in November through Cyber Monday. Lunar New Year uses the day listed for 2026–2032. Outside that range it remains available manually. Moving dates show the next occurrence after the current one ends, in DD.MM format. Turning date labels off leaves dates in the theme tooltips. New interface text is available in all 29 supported languages.
+- Themes apply before the startup screen. Decorations stay in the header band, and the central motif is hidden on narrow screens. Verdict highlights remain orange. Off restores the default CS2 palette.
+- Anniversary uses graphite surfaces and metal details. Its reticles pulse and turn when animation is enabled. Black Friday uses swinging price tags. Reduced motion stops the effects.
 
 ## Installation
 
