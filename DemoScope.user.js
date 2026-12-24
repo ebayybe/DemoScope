@@ -33,7 +33,7 @@
 // @supportURL   https://github.com/ebayybe/DemoScope/issues
 // @updateURL    https://raw.githubusercontent.com/ebayybe/DemoScope/main/DemoScope.user.js
 // @downloadURL  https://raw.githubusercontent.com/ebayybe/DemoScope/main/DemoScope.user.js
-// @version      1.3.0
+// @version      1.3.1
 // @description  DemoScope: 29-language CS2 VACNet review toolkit with verdict presets, invite page enhancements, sound settings and local history
 // @description:bg Инструменти за преглед на CS2 VACNet на 29 езика: бързи присъди, клавишни комбинации, локална история, звукови настройки и подобрена страница за покани.
 // @description:zh-CN 支持 29 种语言的 CS2 VACNet 审查工具：判定预设、快捷键、本地历史记录、音效设置及邀请页面增强。
@@ -134,13 +134,17 @@
         display: flex; align-items: center; justify-content: center;
         box-sizing: border-box; padding: 24px;
         background:
-          radial-gradient(circle at 82% -24%, rgba(242, 163, 58, 0.16), transparent 42%),
-          radial-gradient(circle at -12% 105%, rgba(86, 184, 255, 0.08), transparent 38%),
+          radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb,242,163,58),calc(0.16*var(--ds-k,1))), transparent 42%),
+          radial-gradient(circle at -12% 105%, rgba(var(--ds-glow2-rgb,86,184,255),calc(0.08*var(--ds-k,1))), transparent 38%),
           #07090d;
         color: #f4f7fb;
         font: 500 0.9375rem/1.35 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         opacity: 1; transition: opacity ${FADE_MS}ms ease-out;
         pointer-events: none; user-select: none; -webkit-user-select: none;
+      }
+      :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]).${ROOT_CLASS} { background: #0b0c0d !important; }
+      :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #${SHIELD_ID} {
+        background: radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb,242,163,58), calc(0.16 * var(--ds-k, 1))), transparent 42%), #0b0c0d;
       }
       #${SHIELD_ID}.${OUT_CLASS} { opacity: 0; }
       #${SHIELD_ID} .ds-boot-content {
@@ -151,15 +155,15 @@
       #${SHIELD_ID} .ds-boot-mark { position: relative; width: clamp(38px, 10vw, 48px); aspect-ratio: 1; }
       #${SHIELD_ID} .ds-boot-ring {
         position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%;
-        border: 3px solid rgba(154, 189, 174, 0.18); border-top-color: #f2a33a;
+        border: 3px solid rgba(154, 189, 174, 0.18); border-top-color: var(--ds-accent,#f2a33a);
         animation: ds-boot-spin 750ms linear infinite;
       }
       #${SHIELD_ID} .ds-boot-dot {
         position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
-        border-radius: 50%; background: #f2a33a; box-shadow: 0 0 14px rgba(242, 163, 58, 0.55);
+        border-radius: 50%; background: var(--ds-accent,#f2a33a); box-shadow: 0 0 14px rgba(var(--ds-accent-rgb,242,163,58), 0.55);
       }
       #${SHIELD_ID} .ds-boot-name {
-        margin: 0; color: #f2a33a; font-size: 0.72rem; font-weight: 800;
+        margin: 0; color: var(--ds-accent,#f2a33a); font-size: 0.72rem; font-weight: 800;
         letter-spacing: 0.22em; text-transform: uppercase;
       }
       #${SHIELD_ID} .ds-boot-label { margin: 0; min-height: 1.35em; color: #a7b2c1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
@@ -316,6 +320,489 @@
 
     return { start, setLabel, holdForNavigation, release, ensureViewport, customized };
   })();
+  // ---------------------------------------------------------------------------
+  // Holiday / mood themes
+  //
+  // Colours are CSS variables on <html>. Every rule that uses them keeps the CS2
+  // orange as its fallback, so "off" (or a day with no holiday) simply removes
+  // the variables and the standard palette is back. Everything that runs before
+  // BOOT.start() touches only constants, localStorage and <html> itself.
+  // ---------------------------------------------------------------------------
+  const HOLIDAY = (() => {
+    const KEYS = {
+      mode: "demoscopeHolidayMode",
+      anim: "demoscopeHolidayAnim",
+      decor: "demoscopeHolidayDecor",
+      intensity: "demoscopeHolidayIntensity",
+      dates: "demoscopeHolidayDates",
+    };
+    const DEFAULTS = { mode: "auto", anim: true, decor: true, intensity: 60 };
+
+    // Lunar New Year's Day moves every year. Source: Hong Kong Observatory
+    // Gregorian-Lunar conversion tables. A year missing here is never guessed:
+    // "auto" just skips the theme (it stays selectable by hand).
+    const LUNAR_NEW_YEAR = {
+      2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13",
+      2030: "02-03", 2031: "01-23", 2032: "02-11",
+    };
+
+    // Thursday (US Thanksgiving, the 4th of November) through Cyber Monday.
+    // Can end on 2 December at the latest, so it never crosses a year.
+    function blackFridayWindow(year) {
+      const thursday = 1 + ((4 - new Date(year, 10, 1).getDay() + 7) % 7) + 21;
+      return { from: monthDay(new Date(year, 10, thursday)), to: monthDay(new Date(year, 10, thursday + 4)) };
+    }
+
+    // One table for everything. from/to are "MM-DD" in the viewer's local time,
+    // inclusive; from > to means the window crosses New Year. When two windows
+    // cover one day the higher priority wins.
+    const THEMES = [
+      { id: "xmas-newyear", label: "holidayXmas", from: "12-24", to: "01-07", priority: 10, accent: "#9fd8ff", glow: "#ff5d6c" },
+      { id: "lunar-newyear", label: "holidayLunar", days: LUNAR_NEW_YEAR, priority: 30, accent: "#ffc84a", glow: "#e5383b" },
+      { id: "valentine", label: "holidayValentine", from: "02-10", to: "02-14", priority: 20, accent: "#ff86b5", glow: "#ff4d6d" },
+      { id: "st-patrick", label: "holidayPatrick", from: "03-13", to: "03-17", priority: 20, accent: "#55d982", glow: "#1f9d55" },
+      { id: "april-fools", label: "holidayApril", from: "04-01", to: "04-01", priority: 20, accent: "#c8f04a", glow: "#ff66d4" },
+      { id: "anniversary", label: "holidayAnniversary", from: "09-27", to: "09-27", priority: 20, accent: "#f2a33a", hi: "#ffb654", lo: "#d88721", glow: "#8d96a3", exact: true },
+      { id: "halloween", label: "holidayHalloween", from: "10-25", to: "10-31", priority: 20, accent: "#ff7a1a", glow: "#8b5cf6" },
+      { id: "black-friday", label: "holidayBlackFriday", window: blackFridayWindow, priority: 20, accent: "#ffd814", hi: "#ffe45c", lo: "#d9b400", glow: "#9aa0a8", exact: true },
+    ];
+    const byId = (id) => THEMES.find((theme) => theme.id === id) || null;
+
+    const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+    const ART = {
+      "xmas-newyear": svg('<path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.500M9.500 20.500 12 18l2.500 2.500"/>'),
+      "lunar-newyear": svg('<path fill="currentColor" d="M9 3h6v2.200H9zM12 6c5 0 8 2.700 8 6.500S17 19 12 19s-8-2.700-8-6.500S7 6 12 6zM9 19.500h6V21H9z"/><path stroke="currentColor" stroke-width="1.200" d="M12 1v2M12 21v2.500"/>'),
+      "valentine": svg('<path fill="currentColor" d="M12 21C5 15.800 2.500 12.400 2.500 8.800a4.900 4.900 0 0 1 9.500-1.700 4.900 4.900 0 0 1 9.500 1.700c0 3.600-2.500 7-9.500 12.200z"/>'),
+      "st-patrick": svg('<g fill="currentColor"><circle cx="12" cy="6.500" r="4.300"/><circle cx="6.800" cy="13" r="4.300"/><circle cx="17.200" cy="13" r="4.300"/></g><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M12 10c0 5 .500 8 3.500 12"/>'),
+      "april-fools": svg('<circle cx="12" cy="12" r="9.500" fill="none" stroke="currentColor" stroke-width="1.700"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M7.500 9.500h3M14.500 8.500l2 1-2 1M7.500 14.500c2.500 3.500 6.500 3.500 9 0"/>'),
+      "anniversary": svg('<circle cx="12" cy="12" r="7.500" fill="none" stroke="currentColor" stroke-width="1.700"/><path stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M12 1.500v6M12 16.500v6M1.500 12h6M16.500 12h6"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/>'),
+      "black-friday": svg('<path fill="currentColor" fill-rule="evenodd" d="M12 2h8.500A1.500 1.500 0 0 1 22 3.500V12L12 22 2 12zM17 5.200a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z"/>'),
+      "halloween": svg('<path fill="currentColor" fill-rule="evenodd" d="M13 2.500c-1.800.800-2.300 2-2.200 3.500C9 5.200 7.300 5.400 6 6.300 3.500 7.800 2 10.500 2 13.500c0 4.400 3.200 7.700 6.500 7.700 1.200 0 2.200-.400 3.500-.400s2.300.400 3.500.400c3.300 0 6.500-3.300 6.500-7.700 0-3-1.500-5.700-4-7.200-1.400-.900-3.100-1.100-5-.400 0-1 .400-1.700 1.400-2.200zM6 12l2.500-2.500L11 12zm7 0 2.500-2.500L18 12zm-7 3 3 1 1.500-1 1.500 1 1.500-1 1.500 1 3-1c-1 2.500-3.500 4-6 4s-5-1.500-6-4z"/>'),
+    };
+
+    const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+    const memory = {}; // keeps choices alive for this page when storage is unavailable
+    const write = (key, value) => {
+      memory[key] = value;
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch { /* memory[] covers this page load */ }
+    };
+    const value = (key) => (Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : read(key));
+
+    function settings() {
+      const mode = value(KEYS.mode);
+      const stored = value(KEYS.intensity);
+      const intensity = stored === null || stored === "" ? NaN : Number(stored);
+      return {
+        mode: mode === "off" || byId(mode) ? mode : DEFAULTS.mode,
+        anim: value(KEYS.anim) !== "false",
+        dates: value(KEYS.dates) !== "false",
+        decor: value(KEYS.decor) !== "false",
+        intensity: Number.isFinite(intensity) ? Math.round(Math.max(0, Math.min(100, intensity))) : DEFAULTS.intensity,
+      };
+    }
+
+    const monthDay = (date) => `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+    // { from, to } as "MM-DD" for one year, or null when the date is not known.
+    function windowFor(theme, year) {
+      if (theme.window) return theme.window(year);
+      if (theme.days) return theme.days[year] ? { from: theme.days[year], to: theme.days[year] } : null;
+      return { from: theme.from, to: theme.to };
+    }
+
+    function covers(theme, date) {
+      const range = windowFor(theme, date.getFullYear());
+      if (!range) return false;
+      const today = monthDay(date);
+      return range.from <= range.to
+        ? today >= range.from && today <= range.to
+        : today >= range.from || today <= range.to;
+    }
+
+    // "DD.MM–DD.MM". Moving holidays show this year's window, or next year's
+    // (with the year) once this year's is over.
+    function rangeText(theme, now = new Date()) {
+      const moving = Boolean(theme.window || theme.days);
+      let year = now.getFullYear();
+      let range = windowFor(theme, year);
+      if (moving && range && monthDay(now) > range.to) range = windowFor(theme, year += 1);
+      if (!range) return "";
+      const show = (value) => value.split("-").reverse().join(".");
+      const text = range.from === range.to ? show(range.from) : `${show(range.from)}–${show(range.to)}`;
+      return year === now.getFullYear() ? text : `${text}.${year}`;
+    }
+
+    function themeForDate(date = new Date()) {
+      return THEMES.filter((theme) => covers(theme, date)).sort((a, b) => b.priority - a.priority)[0] || null;
+    }
+
+    function nextAfter(date = new Date()) {
+      for (let offset = 1; offset <= 366; offset += 1) {
+        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
+        const theme = themeForDate(day);
+        if (theme) return { theme, date: day };
+      }
+      return null;
+    }
+
+    function activeTheme(config = settings()) {
+      if (config.mode === "off") return null;
+      return config.mode === "auto" ? themeForDate() : byId(config.mode);
+    }
+
+    // Intensity changes saturation only; lightness stays, so text contrast does too.
+    function tone(hex, saturation, lightnessShift = 0) {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const light = (max + min) / 2;
+      const delta = max - min;
+      let hue = 0;
+      if (delta) {
+        if (max === r) hue = ((g - b) / delta + 6) % 6;
+        else if (max === g) hue = (b - r) / delta + 2;
+        else hue = (r - g) / delta + 4;
+      }
+      const s = (delta ? delta / (1 - Math.abs(2 * light - 1)) : 0) * saturation;
+      const l = Math.max(0, Math.min(0.94, light + lightnessShift));
+      const chroma = s * Math.min(l, 1 - l);
+      return [0, 8, 4].map((n) => {
+        const k = (n + hue * 2) % 12;
+        return Math.round(255 * (l - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+      });
+    }
+    const hexOf = (rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+
+    function variables(theme, intensity) {
+      const t = intensity / 100;
+      // "exact" themes keep their brand colours; intensity then only drives glow and tint.
+      const saturation = theme.exact ? 1 : 0.55 + 0.45 * t;
+      const base = tone(theme.accent, saturation);
+      return {
+        "--ds-accent": hexOf(base),
+        "--ds-accent-rgb": base.join(","),
+        "--ds-accent-hi": hexOf(theme.hi ? tone(theme.hi, saturation) : tone(theme.accent, saturation, 0.07)),
+        "--ds-accent-lo": hexOf(theme.lo ? tone(theme.lo, saturation) : tone(theme.accent, saturation, -0.07)),
+        "--ds-glow2-rgb": tone(theme.glow, saturation).join(","),
+        "--ds-k": (0.35 + 1.75 * t).toFixed(3), // multiplies glow and tint alpha
+        "--ds-holiday-intensity": t.toFixed(2),
+      };
+    }
+    const VAR_NAMES = Object.keys(variables(THEMES[0], 0));
+
+    let suspended = false;
+
+    function apply() {
+      const root = document.documentElement;
+      if (!root || !BOOT.customized) return;
+      const config = settings();
+      const theme = suspended ? null : activeTheme(config);
+      root.setAttribute("data-ds-holiday", theme ? theme.id : "none");
+      root.setAttribute("data-ds-holiday-anim", theme && config.anim ? "on" : "off");
+      root.setAttribute("data-ds-holiday-decor", theme && config.decor ? "on" : "off");
+      if (theme) {
+        for (const [name, v] of Object.entries(variables(theme, config.intensity))) root.style.setProperty(name, v);
+      } else {
+        VAR_NAMES.forEach((name) => root.style.removeProperty(name));
+      }
+      renderLayer(theme, config);
+    }
+
+    function applyEarly() {
+      if (!BOOT.customized) return;
+      if (document.documentElement) { apply(); return; }
+      // Registered before BOOT's own observer, so it also runs first.
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement) return;
+        observer.disconnect();
+        apply();
+      });
+      observer.observe(document, { childList: true });
+    }
+
+    // ---- Decorations ----------------------------------------------------------
+    // All motion and artwork stays inside the header band (or a 56 px top band on
+    // pages without a header), so it can never cover the video or the verdicts.
+    let mounted = false;
+
+    function ensureStyles() {
+      if (document.getElementById("demoscope-holiday-style") || !document.documentElement) return;
+      const style = document.createElement("style");
+      style.id = "demoscope-holiday-style";
+      style.textContent = `
+        .ds-hol-layer { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; color: var(--ds-accent, #f2a33a); }
+        .ds-hol-layer.is-floating { position: fixed; inset: 0 0 auto; height: calc(56px + env(safe-area-inset-top, 0px)); }
+        .ds-hol-layer svg, .ds-hol-motif svg { display: block; width: 100%; height: 100%; }
+        .ds-hol-line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; opacity: calc(.25 + .7 * var(--ds-holiday-intensity, .6));
+          background: linear-gradient(90deg, transparent, var(--ds-accent, #f2a33a) 25%, rgb(var(--ds-glow2-rgb, 86,184,255)) 50%, var(--ds-accent, #f2a33a) 75%, transparent); }
+        .ds-hol-motif { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+          filter: drop-shadow(0 0 calc(12px * var(--ds-holiday-intensity, .6)) rgb(var(--ds-glow2-rgb, 86,184,255))); }
+        .ds-hol-bit { position: absolute; top: 0; width: var(--s); height: var(--s); opacity: calc(.15 + .55 * var(--ds-holiday-intensity, .6)); transform: translateY(var(--y)); }
+        [data-ds-holiday-art="xmas-newyear"] .ds-hol-bit { border-radius: 50%; background: #fff; width: calc(var(--s) * .45); height: calc(var(--s) * .45); }
+        @media (max-width: 760px) { .ds-hol-layer .ds-hol-motif { display: none; } }
+        @media (prefers-reduced-motion: no-preference) {
+          .ds-hol-anim .ds-hol-bit { animation: ds-hol-drift var(--d) linear var(--w) infinite; }
+          .ds-hol-anim .ds-hol-motif { animation: ds-hol-glow 3.6s ease-in-out infinite; }
+          [data-ds-holiday-art="valentine"] .ds-hol-anim .ds-hol-bit, .ds-hol-anim[data-ds-rise] .ds-hol-bit { animation-direction: reverse; }
+          .ds-hol-anim[data-ds-holiday-motion="lock"] .ds-hol-bit { animation: ds-hol-lock 4.8s ease-in-out var(--w) infinite; }
+          .ds-hol-anim[data-ds-holiday-motion="swing"] .ds-hol-bit { animation: ds-hol-swing 3.2s ease-in-out var(--w) infinite; }
+          @keyframes ds-hol-lock { 50% { transform: scale(calc(1.15 + .35 * var(--ds-holiday-intensity, .6))) rotate(90deg); opacity: calc(.35 + .65 * var(--ds-holiday-intensity, .6)); } }
+          @keyframes ds-hol-swing { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(18deg); } }
+          @keyframes ds-hol-drift { from { transform: translate(0, -18px) rotate(0); } to { transform: translate(14px, 60px) rotate(160deg); } }
+          @keyframes ds-hol-glow { 50% { opacity: .65; transform: scale(1.08); } }
+        }
+        html[data-ds-holiday]:not([data-ds-holiday="none"]) body:not(.vacnet-enhanced) {
+          background-image:
+            radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb, 242,163,58), calc(.11 * var(--ds-k, 1))), transparent 44%),
+            radial-gradient(circle at -12% 105%, rgba(var(--ds-glow2-rgb, 86,184,255), calc(.07 * var(--ds-k, 1))), transparent 40%) !important;
+        }
+        /* CS2 anniversary and Black Friday: graphite surfaces and metal edges. */
+        [data-ds-holiday-art="anniversary"] .ds-hol-line { height: 1px; background: linear-gradient(90deg, transparent, #6f757e 20%, var(--ds-accent-hi, #ffb654) 50%, #6f757e 80%, transparent); }
+        [data-ds-holiday-art="anniversary"] .ds-hol-bit, [data-ds-holiday-art="black-friday"] .ds-hol-bit { top: 50%; margin-top: calc(var(--s) / -2); transform: none; }
+        [data-ds-holiday-art="black-friday"] .ds-hol-bit { transform-origin: 50% 0; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .vacnet-enhanced, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-enhanced {
+          --ss-page: #0b0c0d; --ss-page-edge: #050506; --ss-sunken: #0f1011; --ss-default: #141517;
+          --ss-raised: #1b1d20; --ss-raised-alt: #24272b; --ss-border: rgba(190,196,204,.2); --ss-border-subtle: rgba(190,196,204,.1);
+        }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .vacnet-enhanced .verdict-column { background: #101113 !important; border-color: rgba(190,196,204,.24) !important; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .vacnet-enhanced .PageHeader::before { background: linear-gradient(90deg, transparent 5%, #6f757e 30%, var(--ds-accent-hi, #ffb654) 50%, #6f757e 70%, transparent 95%); }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-welcome-page, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-invite-page {
+          background: radial-gradient(ellipse at 50% 0%, #212327 0, #101113 48rem, #0b0c0d 100%) !important;
+        }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-welcome-page .intro-text-container, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .demoscope-invite-card, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .demoscope-queue-notice {
+          background: linear-gradient(145deg, #1b1d20, #101113) !important; border-color: rgba(190,196,204,.3) !important;
+        }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-invite-page .intro-text-container { background: transparent !important; border-color: transparent !important; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .demoscope-invite-linkrow, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .demoscope-invite-rules { background: #0f1011; border-color: rgba(190,196,204,.2); }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) body.vacnet-invite-page .demoscope-custom-footer { background: #141517 !important; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-dialog { background: #131416; border-color: rgba(190,196,204,.34); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 28px 90px #000a; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog .demoscope-settings-section, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-dialog .demoscope-settings-section { background: #0f1011; border-color: rgba(190,196,204,.2); }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog .demoscope-settings-secondary, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog .demoscope-settings-close, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog select, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog input[type="number"],
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) #vacnet-settings-dialog .ds-hol-chip input:not(:checked) + .ds-hol-face, :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-an-card:not(.is-selected),
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-nd-mode:not(.is-selected), :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-nd-chip:not(.is-selected) { background: #1b1d20; }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-hol-screen { border-color: #6f757e; box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+          background: radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb,242,163,58), calc(.16 * var(--ds-k, 1))), transparent 55%), linear-gradient(160deg, #1b1d20, #0b0c0d 60%); }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-hol-bar { border-bottom-color: rgba(190,196,204,.24); }
+        :is(html[data-ds-holiday="anniversary"],html[data-ds-holiday="black-friday"]) .ds-hol-side { background: #17181b; }
+      `;
+      (document.head || document.documentElement).append(style);
+    }
+
+    function buildArt(themeId, count, animated) {
+      const layer = document.createElement("div");
+      layer.className = `ds-hol-art${animated ? " ds-hol-anim" : ""}`;
+      if (themeId === "valentine" || themeId === "lunar-newyear") layer.setAttribute("data-ds-rise", "");
+      const motion = { "anniversary": "lock", "black-friday": "swing" }[themeId];
+      if (motion) layer.setAttribute("data-ds-holiday-motion", motion);
+      const line = document.createElement("i");
+      line.className = "ds-hol-line";
+      const motif = document.createElement("span");
+      motif.className = "ds-hol-motif";
+      motif.innerHTML = ART[themeId];
+      layer.append(line, motif);
+      const reticles = motion ? [9, 29, 68, 89] : null; // fixed places, no drifting
+      for (let i = 0; i < (reticles ? reticles.length : count); i += 1) {
+        const bit = document.createElement("span");
+        bit.className = "ds-hol-bit";
+        if (themeId !== "xmas-newyear") bit.innerHTML = ART[themeId];
+        // Fixed pseudo-random spread; 96% keeps every piece inside the band.
+        bit.style.left = `${reticles ? reticles[i] : (i * 37 + 7) % 96}%`;
+        bit.style.setProperty("--s", `${8 + (i * 5) % 7}px`);
+        bit.style.setProperty("--y", `${4 + (i * 17) % 32}px`);
+        bit.style.setProperty("--d", `${7 + (i * 3) % 6}s`);
+        bit.style.setProperty("--w", `${-((i * 1.7) % 9).toFixed(1)}s`);
+        layer.append(bit);
+      }
+      return layer;
+    }
+
+    function renderLayer(theme, config) {
+      if (!mounted || !document.body) return;
+      ensureStyles();
+      const header = document.querySelector(".PageHeader");
+      const host = header || (IS_REVIEW_PAGE ? null : document.body);
+      let layer = document.getElementById("ds-holiday-layer");
+      if (!theme || !config.decor || !host) { layer?.remove(); return; }
+      const signature = `${theme.id}|${config.anim}`;
+      if (layer && layer.parentElement === host && layer.dataset.signature === signature) return;
+      layer?.remove();
+      layer = document.createElement("div");
+      layer.id = "ds-holiday-layer";
+      layer.className = `ds-hol-layer${header ? "" : " is-floating"}`;
+      layer.setAttribute("aria-hidden", "true");
+      layer.setAttribute("data-ds-holiday-art", theme.id);
+      layer.dataset.signature = signature;
+      layer.append(buildArt(theme.id, 12, config.anim));
+      if (header && getComputedStyle(header).position === "static") header.style.position = "relative";
+      host.append(layer);
+    }
+
+    function mount() {
+      if (!BOOT.customized) return;
+      mounted = true;
+      apply();
+    }
+
+    function suspend() { suspended = true; apply(); }
+
+    // ---- Settings section + live preview --------------------------------------
+    function sectionMarkup() {
+      const chip = (id) => `<label class="ds-hol-chip"><input type="radio" name="demoscope-holiday-mode" value="${id}">` +
+        `<span class="ds-hol-face"><span class="ds-hol-swatch" data-swatch="${id}">${ART[id] || ""}</span><span data-hol-name="${id}"></span></span></label>`;
+      const check = (name, key) => `<label class="ds-hol-check"><input type="checkbox" data-hol="${name}"><span data-hol-text="${key}"></span></label>`;
+      return '<section class="demoscope-settings-section ds-hol-section"><h3 data-hol-text="holidayTitle"></h3>' +
+        '<figure class="ds-hol-preview" aria-hidden="true"><div class="ds-hol-screen">' +
+          '<div class="ds-hol-bar"><i></i><i></i><div class="ds-hol-slot"></div></div>' +
+          '<div class="ds-hol-main"><div class="ds-hol-video"><b></b></div><div class="ds-hol-side"><p><i></i>DEMOSCOPE</p><s></s><s></s><em></em></div></div>' +
+        '</div></figure>' +
+        '<p class="ds-hol-status" role="status" aria-live="polite"></p>' +
+        check("dates", "holidayShowDates") +
+        '<fieldset class="ds-hol-modes"><legend data-hol-text="holidayMode"></legend>' +
+          ["auto", "off", ...THEMES.map((theme) => theme.id)].map(chip).join("") + '</fieldset>' +
+        check("anim", "holidayAnim") + check("decor", "holidayDecor") +
+        '<label class="ds-hol-range"><span data-hol-text="holidayIntensity"></span><output></output><input type="range" data-hol="intensity" min="0" max="100" step="5"></label>' +
+        '<p class="demoscope-settings-help ds-hol-motion" data-hol-text="holidayMotion" hidden></p>' +
+        '<button type="button" class="demoscope-settings-secondary" data-hol="reset" data-hol-text="holidayReset"></button></section>';
+    }
+
+    const SETTINGS_CSS = `
+      #vacnet-settings-dialog .ds-hol-preview { margin: 0; container-type: inline-size; }
+      .ds-hol-screen { overflow: hidden; border: 1px solid rgba(var(--ds-accent-rgb, 242,163,58), .35); border-radius: 10px; background:
+        radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb, 242,163,58), calc(.16 * var(--ds-k, 1))), transparent 55%),
+        radial-gradient(circle at -12% 105%, rgba(var(--ds-glow2-rgb, 86,184,255), calc(.1 * var(--ds-k, 1))), transparent 50%), #07090d; }
+      .ds-hol-bar { position: relative; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 10px; border-bottom: 1px solid rgba(226,235,246,.1); }
+      .ds-hol-bar > i { width: 30px; height: 9px; border-radius: 3px; background: #f4f7fb; }
+      .ds-hol-bar > i + i { width: 46px; height: 16px; border-radius: 8px; border: 1px solid var(--ds-accent, #f2a33a); background: rgba(var(--ds-accent-rgb, 242,163,58), .16); }
+      .ds-hol-slot { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--ds-accent, #f2a33a); }
+      .ds-hol-slot > div { position: absolute; inset: 0; }
+      .ds-hol-slot svg { display: block; width: 100%; height: 100%; }
+      .ds-hol-main { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 8px; padding: 8px; }
+      .ds-hol-video { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 7px; background: #000; }
+      .ds-hol-video b { border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent #6da61c; }
+      .ds-hol-side { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; padding: 7px; border-radius: 7px; background: #0e131b; min-width: 0; }
+      .ds-hol-side p { display: flex; align-items: center; gap: 5px; margin: 0; overflow: hidden; color: #c4cedb; font-size: clamp(.45rem, 2.6cqi, .62rem); font-weight: 800; letter-spacing: .08em; }
+      .ds-hol-side p i { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--ds-accent, #f2a33a); box-shadow: 0 0 8px var(--ds-accent, #f2a33a); }
+      .ds-hol-side s { height: 10px; border-radius: 5px; border: 1px solid rgba(226,235,246,.16); }
+      .ds-hol-side em { height: 17px; border-radius: 6px; background: linear-gradient(135deg, var(--ds-accent-hi, #ffb654), var(--ds-accent, #f2a33a)); }
+      #vacnet-settings-dialog .ds-hol-status { margin: 8px 0 12px; color: #e8edf5; font-size: .82rem; }
+      .ds-hol-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 7px; margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+      .ds-hol-modes legend { margin-bottom: 7px; padding: 0; color: #c4cedb; }
+      .ds-hol-chip { position: relative; display: block; min-width: 0; cursor: pointer; }
+      .ds-hol-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+      .ds-hol-face { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid rgba(226,235,246,.14); border-radius: 9px; background: #0e131b; color: #c4cedb; font-size: .79rem; line-height: 1.25; overflow-wrap: anywhere; pointer-events: none; }
+      .ds-hol-swatch { flex: 0 0 auto; width: 18px; height: 18px; }
+      .ds-hol-swatch svg { display: block; width: 100%; height: 100%; }
+      .ds-hol-swatch:empty { border-radius: 50%; background: #f2a33a; }
+      .ds-hol-swatch[data-swatch="auto"] { background: conic-gradient(#9fd8ff, #ff86b5, #ffc84a, #55d982, #9fd8ff); }
+      .ds-hol-chip input:checked + .ds-hol-face { border-color: var(--ds-accent, #f2a33a); background: rgba(var(--ds-accent-rgb, 242,163,58), .13); color: #fff; box-shadow: inset 0 0 0 1px var(--ds-accent, #f2a33a); }
+      .ds-hol-chip input:focus-visible + .ds-hol-face { outline: 2px solid var(--ds-accent-hi, #ffb654); outline-offset: 2px; }
+      .ds-hol-check { display: flex; align-items: center; gap: 10px; min-height: 36px; color: #c4cedb; cursor: pointer; }
+      .ds-hol-check input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--ds-accent, #f2a33a); }
+      .ds-hol-range { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 6px 0 12px; color: #c4cedb; }
+      .ds-hol-range input { grid-column: 1 / -1; width: 100%; min-height: 32px; margin: 0; accent-color: var(--ds-accent, #f2a33a); }
+      .ds-hol-section input:disabled { opacity: .4; }
+      @media (max-width: 760px) { .ds-hol-slot .ds-hol-motif { display: none; } }
+      @media (max-width: 520px) { .ds-hol-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ds-hol-section > button { width: 100%; } }
+    `;
+
+    function syncUi(dialog = document.getElementById("vacnet-settings-dialog")) {
+      const section = dialog?.querySelector(".ds-hol-section");
+      if (!section) return;
+      const config = settings();
+      const theme = activeTheme(config);
+      const nameOf = (id) => settingText(id === "auto" ? "holidayAuto" : id === "off" ? "holidayOff" : byId(id).label);
+      section.querySelectorAll("[data-hol-text]").forEach((el) => { el.textContent = settingText(el.dataset.holText); });
+      section.querySelectorAll("[data-hol-name]").forEach((el) => { el.textContent = nameOf(el.dataset.holName); });
+      THEMES.forEach((t) => { section.querySelector(`[data-swatch="${t.id}"]`).style.color = t.accent; });
+      section.querySelectorAll('input[name="demoscope-holiday-mode"]').forEach((input) => { input.checked = input.value === config.mode; });
+      section.querySelector('[data-hol="anim"]').checked = config.anim;
+      section.querySelector('[data-hol="decor"]').checked = config.decor;
+      section.querySelector('[data-hol="dates"]').checked = config.dates;
+      THEMES.forEach((t) => {
+        const range = rangeText(t);
+        section.querySelector(`input[value="${t.id}"]`).closest("label").title = range ? `${settingText(t.label)}: ${range}` : settingText(t.label);
+      });
+      const slider = section.querySelector('[data-hol="intensity"]');
+      slider.value = String(config.intensity);
+      section.querySelector("output").textContent = new Intl.NumberFormat(getActiveLocale(), { style: "percent" }).format(config.intensity / 100);
+      section.querySelectorAll('[data-hol="anim"], [data-hol="decor"], [data-hol="intensity"]').forEach((el) => { el.disabled = config.mode === "off"; });
+      section.querySelector(".ds-hol-motion").hidden = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+      let status = theme ? settingText("holidayActive").replace("{name}", settingText(theme.label)) : settingText("holidayNone");
+      if (theme && config.dates && rangeText(theme)) {
+        const key = config.mode === "auto" ? "holidayDates" : "holidayManual";
+        status += ` ${settingText(key).replace("{range}", rangeText(theme))}`;
+      }
+      if (!theme && config.mode === "auto" && config.dates) {
+        const next = nextAfter();
+        if (next) status += ` ${settingText("holidayNext").replace("{name}", settingText(next.theme.label)).replace("{date}", rangeText(next.theme, next.date))}`;
+      }
+      section.querySelector(".ds-hol-status").textContent = status;
+
+      // The preview inherits the live variables from <html>; only its artwork is rebuilt.
+      const slot = section.querySelector(".ds-hol-slot");
+      const signature = theme && config.decor ? `${theme.id}|${config.anim}` : "";
+      if (slot.dataset.signature !== signature) {
+        slot.dataset.signature = signature;
+        slot.textContent = "";
+        if (signature) {
+          slot.setAttribute("data-ds-holiday-art", theme.id);
+          slot.append(buildArt(theme.id, 8, config.anim));
+        }
+      }
+    }
+
+    function bindSettings(dialog) {
+      const section = dialog.querySelector(".ds-hol-section");
+      if (!section) return;
+      ensureStyles();
+      const style = document.createElement("style");
+      style.id = "demoscope-holiday-settings-style";
+      style.textContent = SETTINGS_CSS;
+      (document.head || document.documentElement).append(style);
+      const update = () => { apply(); syncUi(dialog); };
+      section.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input.name === "demoscope-holiday-mode") write(KEYS.mode, input.value);
+        else if (input.dataset.hol === "anim") write(KEYS.anim, String(input.checked));
+        else if (input.dataset.hol === "decor") write(KEYS.decor, String(input.checked));
+        else if (input.dataset.hol === "dates") write(KEYS.dates, String(input.checked));
+        else return;
+        update();
+        playUiSound(input.type === "radio" ? "select" : "toggle");
+      });
+      section.querySelector('[data-hol="intensity"]').addEventListener("input", (event) => {
+        write(KEYS.intensity, event.target.value);
+        update();
+      });
+      section.querySelector('[data-hol="reset"]').addEventListener("click", () => {
+        reset();
+        playUiSound("confirm");
+      });
+      syncUi(dialog);
+    }
+
+    function reset() {
+      Object.values(KEYS).forEach((key) => write(key, null));
+      apply();
+      syncUi();
+    }
+
+    window.addEventListener("storage", (event) => {
+      if (event.key !== null && !Object.values(KEYS).includes(event.key)) return;
+      Object.values(KEYS).forEach((key) => { delete memory[key]; });
+      apply();
+      syncUi();
+    });
+    // A tab left open across midnight picks up the new day when it is seen again.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) apply(); });
+
+    return { applyEarly, mount, suspend, reset, sectionMarkup, bindSettings, syncUi, themeForDate };
+  })();
+  HOLIDAY.applyEarly();
   BOOT.start();
   BOOT.ensureViewport();
 
@@ -1070,6 +1557,7 @@
     dialog.innerHTML = '<div class="demoscope-settings-shell">' +
       '<header class="demoscope-settings-head"><div><p class="demoscope-settings-kicker">DEMOSCOPE</p><h2 id="vacnet-settings-title"></h2></div><button class="demoscope-settings-close" type="button"></button></header>' +
       '<section class="demoscope-settings-section"><h3 data-label="sound"></h3><label class="demoscope-settings-toggle"><input id="demoscope-settings-sound-enabled" type="checkbox"><span></span></label><label class="demoscope-settings-range"><span></span><input id="demoscope-settings-volume" type="range" min="0" max="100" step="1"><input id="demoscope-settings-volume-number" type="number" min="0" max="100" step="1"><span aria-hidden="true">%</span></label><p class="demoscope-settings-help" data-volume-hint></p><button id="demoscope-settings-preview" class="demoscope-settings-secondary" type="button"></button></section>' +
+      HOLIDAY.sectionMarkup() +
       '<section class="demoscope-settings-section demoscope-settings-shortcut-section"><h3 data-label="shortcut"></h3><p class="demoscope-settings-current"><kbd id="demoscope-settings-current-key">F2</kbd></p><p id="demoscope-settings-key-status" class="demoscope-settings-help" role="status" aria-live="polite"></p><div class="demoscope-settings-actions"><button id="demoscope-settings-change-key" class="demoscope-settings-secondary" type="button"></button><button id="demoscope-settings-reset-defaults" class="demoscope-settings-secondary" type="button"></button></div></section>' +
       '<section class="demoscope-settings-section"><h3 data-label="history"></h3><label class="demoscope-settings-toggle"><input id="demoscope-settings-history-enabled" type="checkbox"><span data-history-enabled-label></span></label><p class="demoscope-settings-help" data-history-disabled-note></p><p class="demoscope-settings-help" data-history-note></p><label class="demoscope-settings-limit-controls demoscope-time-format"><span data-time-format-label></span><select id="demoscope-settings-time-format"></select></label><p class="demoscope-settings-help" data-time-format-help></p><p class="demoscope-settings-help" data-history-limit></p><div class="demoscope-settings-limit-controls"><label><span data-history-per-key-label></span><select id="demoscope-settings-per-game-limit"></select></label><label><span data-history-total-label></span><select id="demoscope-settings-total-limit"></select></label></div><p class="demoscope-settings-history-stats" data-history-stats></p><p class="demoscope-settings-help" data-merge-report-description></p><p class="demoscope-settings-help" data-merge-report-status role="status" aria-live="polite"></p><input id="demoscope-settings-import-file" type="file" accept=".json,application/json" hidden><input id="demoscope-settings-merge-report-files" type="file" accept=".json,application/json" multiple hidden><div class="demoscope-settings-actions"><button id="demoscope-settings-import" class="demoscope-settings-secondary" type="button"></button><button id="demoscope-settings-export" class="demoscope-settings-secondary" type="button"></button><button id="demoscope-settings-export-report" class="demoscope-settings-secondary" type="button"></button><button id="demoscope-settings-merge-report" class="demoscope-settings-secondary" type="button"></button><button id="demoscope-settings-clear" class="demoscope-settings-danger" type="button"></button></div></section>' +
       '<section class="demoscope-settings-section"><h3 data-label="footer"></h3><label class="demoscope-settings-toggle"><input id="demoscope-settings-footer-hide-feedback" type="checkbox"><span data-footer-feedback-label></span></label><label class="demoscope-settings-toggle"><input id="demoscope-settings-footer-hide-report" type="checkbox"><span data-footer-report-label></span></label><label class="demoscope-settings-toggle"><input id="demoscope-settings-footer-hide-copyright" type="checkbox"><span data-footer-copyright-label></span></label><label class="demoscope-settings-toggle"><input id="demoscope-settings-footer-hide-all" type="checkbox"><span data-footer-hide-all-label></span></label></section></div>';
@@ -1079,19 +1567,20 @@
       '#vacnet-settings-dialog{box-sizing:border-box;width:min(620px,calc(100vw - 20px));max-width:none;max-height:86vh;max-height:min(86vh,calc(100dvh - 20px));padding:0;overflow:auto;border:1px solid rgba(226,235,246,.16);border-radius:17px;background:#0e131b;color:#f4f7fb;box-shadow:0 28px 90px #000a;font:500 .9rem/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}' +
       '#vacnet-settings-dialog::backdrop{background:rgba(2,4,8,.72);backdrop-filter:blur(8px)}' +
       '.demoscope-settings-shell{padding:clamp(18px,4vw,28px)}.demoscope-settings-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}' +
-      '.demoscope-settings-kicker{margin:0 0 3px;color:#f2a33a;font-size:.68rem;font-weight:800;letter-spacing:.15em}.demoscope-settings-head h2{margin:0;font-size:1.35rem;line-height:1.2}' +
+      '.demoscope-settings-kicker{margin:0 0 3px;color:var(--ds-accent,#f2a33a);font-size:.68rem;font-weight:800;letter-spacing:.15em}.demoscope-settings-head h2{margin:0;font-size:1.35rem;line-height:1.2}' +
       '.demoscope-settings-close{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(226,235,246,.15);border-radius:10px;background:#141b25;color:#d7e0ec;font-size:1.25rem;cursor:pointer}.demoscope-settings-close::before{content:"×"}' +
-      '.demoscope-settings-section{margin-top:12px;padding:16px;border:1px solid rgba(226,235,246,.1);border-radius:12px;background:#0a0e14}.demoscope-settings-section h3{margin:0 0 12px;color:#f2a33a;font-size:.77rem;letter-spacing:.09em;text-transform:uppercase}' +
-      '.demoscope-settings-toggle,.demoscope-settings-range{display:flex;align-items:center;gap:10px;color:#c4cedb}.demoscope-settings-toggle input{width:17px;height:17px;accent-color:#f2a33a}.demoscope-settings-range{margin-top:13px}.demoscope-settings-range input[type="range"]{flex:1;min-width:90px;accent-color:#f2a33a}.demoscope-settings-range input[type="number"]{box-sizing:border-box;width:66px;min-height:32px;padding:0 6px;border:1px solid rgba(226,235,246,.16);border-radius:7px;background:#141b25;color:#fff;font:600 .8rem ui-monospace,monospace}' +
+      '.demoscope-settings-section{margin-top:12px;padding:16px;border:1px solid rgba(226,235,246,.1);border-radius:12px;background:#0a0e14}.demoscope-settings-section h3{margin:0 0 12px;color:var(--ds-accent,#f2a33a);font-size:.77rem;letter-spacing:.09em;text-transform:uppercase}' +
+      '.demoscope-settings-toggle,.demoscope-settings-range{display:flex;align-items:center;gap:10px;color:#c4cedb}.demoscope-settings-toggle input{width:17px;height:17px;accent-color:var(--ds-accent,#f2a33a)}.demoscope-settings-range{margin-top:13px}.demoscope-settings-range input[type="range"]{flex:1;min-width:90px;accent-color:var(--ds-accent,#f2a33a)}.demoscope-settings-range input[type="number"]{box-sizing:border-box;width:66px;min-height:32px;padding:0 6px;border:1px solid rgba(226,235,246,.16);border-radius:7px;background:#141b25;color:#fff;font:600 .8rem ui-monospace,monospace}' +
       '.demoscope-settings-current{margin:0 0 8px}.demoscope-settings-current kbd{display:inline-block;min-width:48px;padding:5px 10px;border:1px solid rgba(226,235,246,.2);border-radius:7px;background:#18212d;color:#fff;text-align:center;font:700 .9rem ui-monospace,monospace}.demoscope-settings-help{margin:0 0 8px;color:#8795a8;font-size:.8rem}.demoscope-settings-limit-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.demoscope-settings-limit-controls label{display:grid;gap:5px;color:#c4cedb;font-size:.78rem}.demoscope-settings-limit-controls select{min-height:36px;padding:0 9px;border:1px solid rgba(226,235,246,.16);border-radius:8px;background:#141b25;color:#f4f7fb;font:600 .82rem system-ui,sans-serif}.demoscope-settings-history-stats{margin:0 0 13px;color:#c8d1dc;font-size:.8rem;font-variant-numeric:tabular-nums}#vacnet-settings-dialog [data-merge-report-status][data-state="progress"]{color:#82baff}#vacnet-settings-dialog [data-merge-report-status][data-state="success"]{color:#65d89a}#vacnet-settings-dialog [data-merge-report-status][data-state="warning"]{color:#f2bd68}.demoscope-settings-shortcut-section .demoscope-settings-current,.demoscope-settings-shortcut-section #demoscope-settings-key-status{text-align:center}.demoscope-settings-shortcut-section .demoscope-settings-actions{justify-content:center}' +
       '.demoscope-settings-actions{display:flex;flex-wrap:wrap;gap:9px}.demoscope-settings-secondary,.demoscope-settings-danger{min-height:39px;padding:0 13px;border:1px solid rgba(226,235,246,.16);border-radius:9px;background:#17202b;color:#e8edf5;font:650 .8rem system-ui,sans-serif;cursor:pointer}.demoscope-settings-danger{border-color:rgba(255,101,119,.34);color:#ff8794}' +
-      '.demoscope-settings-secondary:hover,.demoscope-settings-close:hover{border-color:rgba(242,163,58,.6);color:#ffb654}.demoscope-settings-danger:hover{background:rgba(255,101,119,.12)}' +
-      '.demoscope-settings-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 10px;border:1px solid rgba(226,235,246,.15);border-radius:9px;background:#141b25;color:#dbe3ed;font:650 .76rem system-ui,sans-serif;cursor:pointer}.demoscope-settings-trigger:hover{border-color:rgba(242,163,58,.55);color:#ffb654}.demoscope-settings-trigger svg{width:16px;height:16px}' +
-      '#vacnet-settings-dialog :is(button,input):focus-visible,.demoscope-settings-trigger:focus-visible{outline:2px solid #ffb654;outline-offset:3px}' +
+      '.demoscope-settings-secondary:hover,.demoscope-settings-close:hover{border-color:rgba(var(--ds-accent-rgb,242,163,58),.6);color:var(--ds-accent-hi,#ffb654)}.demoscope-settings-danger:hover{background:rgba(255,101,119,.12)}' +
+      '.demoscope-settings-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 10px;border:1px solid rgba(226,235,246,.15);border-radius:9px;background:#141b25;color:#dbe3ed;font:650 .76rem system-ui,sans-serif;cursor:pointer}.demoscope-settings-trigger:hover{border-color:rgba(var(--ds-accent-rgb,242,163,58),.55);color:var(--ds-accent-hi,#ffb654)}.demoscope-settings-trigger svg{width:16px;height:16px}' +
+      '#vacnet-settings-dialog :is(button,input):focus-visible,.demoscope-settings-trigger:focus-visible{outline:2px solid var(--ds-accent-hi,#ffb654);outline-offset:3px}' +
       '@media(max-width:520px){.demoscope-settings-shell{padding:16px}.demoscope-settings-section{padding:13px}.demoscope-settings-actions{flex-direction:column}.demoscope-settings-actions button{width:100%}.demoscope-settings-range{flex-wrap:wrap}.demoscope-settings-range input[type="range"]{min-width:calc(100% - 70px);order:3;flex-basis:100%}.demoscope-settings-limit-controls{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){#vacnet-settings-dialog *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}',
     );
 
     installExtraSettingsSections(dialog);
+    safeStep("holidaySettings", () => HOLIDAY.bindSettings(dialog));
 
     const enabledInput = dialog.querySelector("#demoscope-settings-sound-enabled");
     const volumeInput = dialog.querySelector("#demoscope-settings-volume");
@@ -1250,7 +1739,7 @@
       changeKeyButton.textContent = settingText("settingsPressKey");
     });
     dialog.querySelector("#demoscope-settings-reset-defaults").addEventListener("click", () => {
-      if (!window.confirm(settingText("settingsResetConfirmAll"))) return;
+      if (!window.confirm(`${settingText("settingsResetConfirmAll")} ${settingText("holidayResetAlso")}`)) return;
       try {
         localStorage.removeItem(SOUND_ENABLED_STORAGE_KEY);
         localStorage.removeItem(SOUND_VOLUME_STORAGE_KEY);
@@ -1260,6 +1749,7 @@
       [ANIM_ENABLED_KEY, ANIM_STYLE_KEY, ANIM_SPEED_KEY].forEach((key) => writeStorage(key, null));
       applyAnimationSettings();
       document.getElementById("vacnet-animations-dialog")?.demoscopeSync?.();
+      HOLIDAY.reset();
       refreshKeyLabels();
       enabledInput.checked = true;
       volumeInput.value = "40";
@@ -1301,7 +1791,7 @@
   // Resilience: isolated steps, lookups with fallbacks, a graceful "switch off"
   // when the page is unrecognizable, and a diagnostics report for bug reports.
   // ---------------------------------------------------------------------------
-  const SCRIPT_VERSION = "1.3.0";
+  const SCRIPT_VERSION = "1.3.1";
   const diag = { failures: [], disabled: "", originalSkeleton: "", events: [] };
 
   // Notable runtime events for the diagnostics report (kept short and capped).
@@ -1382,6 +1872,7 @@
     recordEvent("switched off", reason);
     safeStep("removeEnhancements", removeEnhancements);
     document.documentElement.dataset.dsDisabled = "1";
+    safeStep("holidayOff", HOLIDAY.suspend);
     safeStep("hideLoading", () => { if (isSubmitPending()) hideSubmitLoadingOverlay(); });
     safeStep("settingsUi", installSettingsUi);
     let alreadyShown = false;
@@ -2045,6 +2536,43 @@
         if (values[position] && SETTINGS_TEXT_ROWS[key]) SETTINGS_TEXT_ROWS[key][index] = values[position];
       });
     }
+
+    // Holiday / mood strings: all 29 languages, in the order of HOLIDAY_KEYS.
+    const HOLIDAY_KEYS = ["holidayTitle", "holidayMode", "holidayAuto", "holidayOff", "holidayAnim", "holidayDecor", "holidayIntensity", "holidayReset", "holidayActive", "holidayNone", "holidayNext", "holidayMotion", "holidayResetAlso", "holidayXmas", "holidayLunar", "holidayPatrick", "holidayHalloween", "holidayValentine", "holidayApril", "holidayAnniversary", "holidayBlackFriday", "holidayShowDates", "holidayDates", "holidayManual"];
+    const HOLIDAY_TRANSLATIONS = {
+      "en": ["Holiday & mood", "Theme", "Automatic (by date)", "Off (CS2 orange)", "Holiday animations", "Holiday decorations", "Effect intensity", "Reset holiday appearance", "Showing now: {name}.", "No holiday theme is active. Standard CS2 colors.", "Next: {name}, {date}.", "Your system asks for reduced motion, so decorations stay still.", "The holiday appearance is reset too.", "Christmas & New Year", "Lunar New Year", "St. Patrick’s Day", "Halloween", "Valentine’s Day", "April Fools’ Day", "CS2 anniversary", "Black Friday & Cyber Monday", "Show holiday dates", "Dates: {range}.", "Selected manually. Automatic dates: {range}."],
+      "ru": ["Праздники и настроение", "Тема", "Автоматически (по дате)", "Выключено (оранжевый CS2)", "Праздничные анимации", "Праздничный декор", "Интенсивность эффектов", "Сбросить праздничное оформление", "Сейчас: {name}.", "Праздничная тема не активна. Стандартные цвета CS2.", "Далее: {name}, {date}.", "В системе включено уменьшение движения, поэтому декор неподвижен.", "Праздничное оформление тоже сбрасывается.", "Рождество и Новый год", "Лунный Новый год", "День святого Патрика", "Хеллоуин", "День святого Валентина", "День смеха", "Годовщина CS2", "Чёрная пятница и киберпонедельник", "Показывать даты праздников", "Даты: {range}.", "Выбрано вручную. Даты автовключения: {range}."],
+      "bg": ["Празници и настроение", "Тема", "Автоматично (по дата)", "Изключено (оранжево CS2)", "Празнични анимации", "Празнична украса", "Сила на ефектите", "Нулиране на празничния облик", "Сега: {name}.", "Няма активна празнична тема. Стандартни цветове на CS2.", "Следва: {name}, {date}.", "Системата иска по-малко движение, затова украсата е неподвижна.", "Празничният облик също се нулира.", "Коледа и Нова година", "Лунна Нова година", "Ден на Свети Патрик", "Хелоуин", "Свети Валентин", "Ден на шегата", "Годишнина на CS2", "Черен петък и киберпонеделник", "Показване на датите на празниците", "Дати: {range}.", "Избрано ръчно. Автоматични дати: {range}."],
+      "zh-CN": ["节日与氛围", "主题", "自动（按日期）", "关闭（CS2 橙色）", "节日动画", "节日装饰", "效果强度", "重置节日外观", "当前显示：{name}。", "没有启用节日主题，使用标准 CS2 配色。", "下一个：{name}，{date}。", "系统要求减少动态效果，因此装饰保持静止。", "节日外观也会重置。", "圣诞节与新年", "农历新年", "圣帕特里克节", "万圣节", "情人节", "愚人节", "CS2 周年纪念", "黑色星期五与网络星期一", "显示节日日期", "日期：{range}。", "手动选择。自动启用日期：{range}。"],
+      "zh-TW": ["節日與氛圍", "主題", "自動（依日期）", "關閉（CS2 橘色）", "節日動畫", "節日裝飾", "效果強度", "重設節日外觀", "目前顯示：{name}。", "沒有啟用節日主題，使用標準 CS2 配色。", "下一個：{name}，{date}。", "系統要求減少動態效果，因此裝飾保持靜止。", "節日外觀也會重設。", "聖誕節與新年", "農曆新年", "聖派翠克節", "萬聖節", "情人節", "愚人節", "CS2 週年紀念", "黑色星期五與網路星期一", "顯示節日日期", "日期：{range}。", "手動選擇。自動啟用日期：{range}。"],
+      "cs": ["Svátky a nálada", "Motiv", "Automaticky (podle data)", "Vypnuto (oranžová CS2)", "Sváteční animace", "Sváteční dekorace", "Intenzita efektů", "Obnovit sváteční vzhled", "Právě zobrazeno: {name}.", "Žádný sváteční motiv není aktivní. Standardní barvy CS2.", "Další: {name}, {date}.", "Systém požaduje omezení pohybu, dekorace se proto nehýbou.", "Obnoví se i sváteční vzhled.", "Vánoce a Nový rok", "Lunární Nový rok", "Den svatého Patrika", "Halloween", "Svatý Valentýn", "Apríl", "Výročí CS2", "Black Friday a Cyber Monday", "Zobrazit data svátků", "Termín: {range}.", "Vybráno ručně. Automatický termín: {range}."],
+      "da": ["Højtid og stemning", "Tema", "Automatisk (efter dato)", "Fra (CS2-orange)", "Højtidsanimationer", "Højtidspynt", "Effektstyrke", "Nulstil højtidsudseendet", "Vises nu: {name}.", "Intet højtidstema er aktivt. Standardfarver fra CS2.", "Næste: {name}, {date}.", "Dit system beder om mindre bevægelse, så pynten står stille.", "Højtidsudseendet nulstilles også.", "Jul og nytår", "Kinesisk nytår", "Sankt Patricks dag", "Halloween", "Valentinsdag", "Aprilsnar", "CS2-jubilæum", "Black Friday og Cyber Monday", "Vis højtidsdatoer", "Datoer: {range}.", "Valgt manuelt. Automatiske datoer: {range}."],
+      "nl": ["Feestdagen en sfeer", "Thema", "Automatisch (op datum)", "Uit (CS2-oranje)", "Feestanimaties", "Feestversieringen", "Effectsterkte", "Feestuiterlijk herstellen", "Nu te zien: {name}.", "Geen feestthema actief. Standaardkleuren van CS2.", "Volgende: {name}, {date}.", "Uw systeem vraagt om minder beweging, dus de versiering blijft stil.", "Ook het feestuiterlijk wordt hersteld.", "Kerst en Nieuwjaar", "Chinees Nieuwjaar", "St. Patrick’s Day", "Halloween", "Valentijnsdag", "1 april", "CS2-jubileum", "Black Friday en Cyber Monday", "Feestdatums tonen", "Datums: {range}.", "Handmatig gekozen. Automatische datums: {range}."],
+      "fi": ["Juhlat ja tunnelma", "Teema", "Automaattinen (päivän mukaan)", "Pois (CS2-oranssi)", "Juhla-animaatiot", "Juhlakoristeet", "Tehosteiden voimakkuus", "Palauta juhlaulkoasu", "Näkyvissä nyt: {name}.", "Juhlateema ei ole käytössä. CS2:n vakiovärit.", "Seuraavaksi: {name}, {date}.", "Järjestelmäsi pyytää vähempää liikettä, joten koristeet pysyvät paikallaan.", "Myös juhlaulkoasu palautetaan.", "Joulu ja uusivuosi", "Kiinalainen uusivuosi", "Pyhän Patrickin päivä", "Halloween", "Ystävänpäivä", "Aprillipäivä", "CS2:n vuosipäivä", "Black Friday ja Cyber Monday", "Näytä juhlapäivät", "Päivät: {range}.", "Valittu käsin. Automaattiset päivät: {range}."],
+      "fr": ["Fêtes et ambiance", "Thème", "Automatique (selon la date)", "Désactivé (orange CS2)", "Animations de fête", "Décorations de fête", "Intensité des effets", "Réinitialiser l’apparence de fête", "Affiché : {name}.", "Aucun thème de fête actif. Couleurs CS2 standard.", "Prochain : {name}, {date}.", "Votre système demande moins d’animations : les décorations restent immobiles.", "L’apparence de fête est aussi réinitialisée.", "Noël et Nouvel An", "Nouvel An lunaire", "Saint-Patrick", "Halloween", "Saint-Valentin", "Poisson d’avril", "Anniversaire de CS2", "Black Friday et Cyber Monday", "Afficher les dates des fêtes", "Dates : {range}.", "Choisi manuellement. Dates automatiques : {range}."],
+      "de": ["Feiertage & Stimmung", "Design", "Automatisch (nach Datum)", "Aus (CS2-Orange)", "Feiertagsanimationen", "Feiertagsdekoration", "Effektstärke", "Feiertagsdesign zurücksetzen", "Aktuell: {name}.", "Kein Feiertagsdesign aktiv. Standardfarben von CS2.", "Als Nächstes: {name}, {date}.", "Dein System wünscht weniger Bewegung, daher bleibt die Dekoration still.", "Das Feiertagsdesign wird ebenfalls zurückgesetzt.", "Weihnachten & Neujahr", "Mondneujahr", "St. Patrick’s Day", "Halloween", "Valentinstag", "1. April", "CS2-Jubiläum", "Black Friday & Cyber Monday", "Feiertagsdaten anzeigen", "Zeitraum: {range}.", "Manuell gewählt. Automatischer Zeitraum: {range}."],
+      "el": ["Γιορτές και διάθεση", "Θέμα", "Αυτόματα (κατά ημερομηνία)", "Ανενεργό (πορτοκαλί CS2)", "Γιορτινά εφέ κίνησης", "Γιορτινή διακόσμηση", "Ένταση εφέ", "Επαναφορά γιορτινής εμφάνισης", "Εμφανίζεται τώρα: {name}.", "Δεν υπάρχει ενεργό γιορτινό θέμα. Τυπικά χρώματα CS2.", "Επόμενο: {name}, {date}.", "Το σύστημά σας ζητά λιγότερη κίνηση, οπότε η διακόσμηση μένει ακίνητη.", "Επαναφέρεται και η γιορτινή εμφάνιση.", "Χριστούγεννα και Πρωτοχρονιά", "Σεληνιακή Πρωτοχρονιά", "Ημέρα του Αγίου Πατρικίου", "Χάλοουιν", "Ημέρα του Αγίου Βαλεντίνου", "Πρωταπριλιά", "Επέτειος CS2", "Black Friday και Cyber Monday", "Εμφάνιση ημερομηνιών γιορτών", "Ημερομηνίες: {range}.", "Χειροκίνητη επιλογή. Αυτόματες ημερομηνίες: {range}."],
+      "hu": ["Ünnepek és hangulat", "Téma", "Automatikus (dátum szerint)", "Ki (CS2 narancs)", "Ünnepi animációk", "Ünnepi díszek", "Effektek erőssége", "Ünnepi megjelenés visszaállítása", "Most látható: {name}.", "Nincs aktív ünnepi téma. A CS2 alapszínei.", "Következő: {name}, {date}.", "A rendszer kevesebb mozgást kér, ezért a díszek nem mozognak.", "Az ünnepi megjelenés is visszaáll.", "Karácsony és újév", "Holdújév", "Szent Patrik napja", "Halloween", "Valentin-nap", "Bolondok napja", "CS2 évforduló", "Black Friday és Cyber Monday", "Ünnepek dátumainak megjelenítése", "Időszak: {range}.", "Kézzel kiválasztva. Automatikus időszak: {range}."],
+      "id": ["Hari raya & suasana", "Tema", "Otomatis (sesuai tanggal)", "Nonaktif (oranye CS2)", "Animasi perayaan", "Dekorasi perayaan", "Intensitas efek", "Atur ulang tampilan perayaan", "Ditampilkan: {name}.", "Tidak ada tema perayaan aktif. Warna standar CS2.", "Berikutnya: {name}, {date}.", "Sistem meminta gerakan dikurangi, jadi dekorasi tetap diam.", "Tampilan perayaan juga diatur ulang.", "Natal & Tahun Baru", "Tahun Baru Imlek", "Hari Santo Patrick", "Halloween", "Hari Valentine", "April Mop", "Ulang tahun CS2", "Black Friday & Cyber Monday", "Tampilkan tanggal perayaan", "Tanggal: {range}.", "Dipilih manual. Tanggal otomatis: {range}."],
+      "it": ["Festività e atmosfera", "Tema", "Automatico (in base alla data)", "Disattivato (arancione CS2)", "Animazioni festive", "Decorazioni festive", "Intensità degli effetti", "Ripristina l’aspetto festivo", "Ora in uso: {name}.", "Nessun tema festivo attivo. Colori standard di CS2.", "Prossimo: {name}, {date}.", "Il sistema richiede meno movimento, quindi le decorazioni restano ferme.", "Viene ripristinato anche l’aspetto festivo.", "Natale e Capodanno", "Capodanno lunare", "San Patrizio", "Halloween", "San Valentino", "Pesce d’aprile", "Anniversario di CS2", "Black Friday e Cyber Monday", "Mostra le date delle festività", "Date: {range}.", "Scelto manualmente. Date automatiche: {range}."],
+      "ja": ["季節とムード", "テーマ", "自動（日付に合わせる）", "オフ（CS2 オレンジ）", "季節のアニメーション", "季節の装飾", "効果の強さ", "季節の外観をリセット", "表示中：{name}。", "季節テーマは無効です。CS2 の標準カラーです。", "次回：{name}（{date}）。", "システムで視差効果を減らす設定のため、装飾は動きません。", "季節の外観もリセットされます。", "クリスマスと新年", "旧正月", "聖パトリックの日", "ハロウィン", "バレンタインデー", "エイプリルフール", "CS2 記念日", "ブラックフライデーとサイバーマンデー", "季節イベントの日付を表示", "期間：{range}。", "手動で選択中。自動適用の期間：{range}。"],
+      "ko": ["명절과 분위기", "테마", "자동 (날짜 기준)", "끄기 (CS2 주황색)", "기념일 애니메이션", "기념일 장식", "효과 강도", "기념일 모양 초기화", "현재 표시: {name}.", "활성화된 기념일 테마가 없습니다. 기본 CS2 색상입니다.", "다음: {name}, {date}.", "시스템이 동작 줄이기를 요청하여 장식이 움직이지 않습니다.", "기념일 모양도 초기화됩니다.", "크리스마스와 새해", "음력 설", "성 패트릭의 날", "핼러윈", "밸런타인데이", "만우절", "CS2 기념일", "블랙 프라이데이 & 사이버 먼데이", "기념일 날짜 표시", "기간: {range}.", "직접 선택함. 자동 적용 기간: {range}."],
+      "no": ["Høytid og stemning", "Tema", "Automatisk (etter dato)", "Av (CS2-oransje)", "Høytidsanimasjoner", "Høytidspynt", "Effektstyrke", "Tilbakestill høytidsutseendet", "Vises nå: {name}.", "Ingen høytidstema er aktivt. Standardfarger fra CS2.", "Neste: {name}, {date}.", "Systemet ber om mindre bevegelse, så pynten står stille.", "Høytidsutseendet tilbakestilles også.", "Jul og nyttår", "Kinesisk nyttår", "St. Patrick’s Day", "Halloween", "Valentinsdagen", "1. april", "CS2-jubileum", "Black Friday og Cyber Monday", "Vis høytidsdatoer", "Datoer: {range}.", "Valgt manuelt. Automatiske datoer: {range}."],
+      "pl": ["Święta i nastrój", "Motyw", "Automatycznie (według daty)", "Wyłączone (pomarańcz CS2)", "Świąteczne animacje", "Świąteczne ozdoby", "Siła efektów", "Przywróć domyślny wygląd świąteczny", "Teraz: {name}.", "Brak aktywnego motywu świątecznego. Standardowe kolory CS2.", "Następne: {name}, {date}.", "System prosi o ograniczenie ruchu, więc ozdoby są nieruchome.", "Wygląd świąteczny też zostanie przywrócony.", "Boże Narodzenie i Nowy Rok", "Księżycowy Nowy Rok", "Dzień św. Patryka", "Halloween", "Walentynki", "Prima aprilis", "Rocznica CS2", "Black Friday i Cyber Monday", "Pokazuj daty świąt", "Termin: {range}.", "Wybrano ręcznie. Automatyczny termin: {range}."],
+      "pt-PT": ["Festividades e ambiente", "Tema", "Automático (pela data)", "Desligado (laranja CS2)", "Animações festivas", "Decorações festivas", "Intensidade dos efeitos", "Repor o aspeto festivo", "A mostrar: {name}.", "Nenhum tema festivo ativo. Cores padrão do CS2.", "A seguir: {name}, {date}.", "O sistema pede menos movimento, por isso as decorações ficam paradas.", "O aspeto festivo também é reposto.", "Natal e Ano Novo", "Ano Novo Lunar", "Dia de São Patrício", "Halloween", "Dia dos Namorados", "Dia das Mentiras", "Aniversário do CS2", "Black Friday e Cyber Monday", "Mostrar as datas festivas", "Datas: {range}.", "Escolhido manualmente. Datas automáticas: {range}."],
+      "pt-BR": ["Datas comemorativas e clima", "Tema", "Automático (pela data)", "Desativado (laranja CS2)", "Animações comemorativas", "Decorações comemorativas", "Intensidade dos efeitos", "Redefinir o visual comemorativo", "Exibindo: {name}.", "Nenhum tema comemorativo ativo. Cores padrão do CS2.", "Próximo: {name}, {date}.", "O sistema pede menos movimento, então as decorações ficam paradas.", "O visual comemorativo também é redefinido.", "Natal e Ano-Novo", "Ano-Novo Lunar", "Dia de São Patrício", "Halloween", "Dia dos Namorados (14/2)", "Dia da Mentira", "Aniversário do CS2", "Black Friday e Cyber Monday", "Mostrar datas comemorativas", "Datas: {range}.", "Escolhido manualmente. Datas automáticas: {range}."],
+      "ro": ["Sărbători și atmosferă", "Temă", "Automat (după dată)", "Dezactivat (portocaliu CS2)", "Animații de sărbătoare", "Decorațiuni de sărbătoare", "Intensitatea efectelor", "Resetează aspectul de sărbătoare", "Se afișează: {name}.", "Nicio temă de sărbătoare activă. Culorile standard CS2.", "Urmează: {name}, {date}.", "Sistemul cere mai puțină mișcare, deci decorațiunile stau pe loc.", "Se resetează și aspectul de sărbătoare.", "Crăciun și Anul Nou", "Anul Nou Lunar", "Ziua Sfântului Patrick", "Halloween", "Ziua Îndrăgostiților", "1 Aprilie", "Aniversarea CS2", "Black Friday și Cyber Monday", "Afișează datele sărbătorilor", "Perioada: {range}.", "Ales manual. Perioada automată: {range}."],
+      "es-ES": ["Fiestas y ambiente", "Tema", "Automático (según la fecha)", "Desactivado (naranja CS2)", "Animaciones festivas", "Adornos festivos", "Intensidad de los efectos", "Restablecer el aspecto festivo", "Mostrando: {name}.", "No hay ningún tema festivo activo. Colores estándar de CS2.", "Próximo: {name}, {date}.", "El sistema pide reducir el movimiento, así que los adornos no se mueven.", "El aspecto festivo también se restablece.", "Navidad y Año Nuevo", "Año Nuevo Lunar", "Día de San Patricio", "Halloween", "San Valentín", "Día de las bromas de abril", "Aniversario de CS2", "Black Friday y Cyber Monday", "Mostrar las fechas festivas", "Fechas: {range}.", "Elegido manualmente. Fechas automáticas: {range}."],
+      "es-419": ["Festividades y ambiente", "Tema", "Automático (según la fecha)", "Desactivado (naranja CS2)", "Animaciones festivas", "Decoraciones festivas", "Intensidad de los efectos", "Restablecer el aspecto festivo", "Mostrando: {name}.", "No hay ningún tema festivo activo. Colores estándar de CS2.", "Próximo: {name}, {date}.", "El sistema pide reducir el movimiento, así que las decoraciones no se mueven.", "El aspecto festivo también se restablece.", "Navidad y Año Nuevo", "Año Nuevo Lunar", "Día de San Patricio", "Halloween", "Día de San Valentín", "Día de las bromas de abril", "Aniversario de CS2", "Black Friday y Cyber Monday", "Mostrar fechas festivas", "Fechas: {range}.", "Elegido manualmente. Fechas automáticas: {range}."],
+      "sv": ["Högtider och stämning", "Tema", "Automatiskt (efter datum)", "Av (CS2-orange)", "Högtidsanimationer", "Högtidsdekorationer", "Effektstyrka", "Återställ högtidsutseendet", "Visas nu: {name}.", "Inget högtidstema är aktivt. CS2:s standardfärger.", "Nästa: {name}, {date}.", "Systemet begär mindre rörelse, så dekorationerna står stilla.", "Även högtidsutseendet återställs.", "Jul och nyår", "Kinesiska nyåret", "Sankt Patriks dag", "Halloween", "Alla hjärtans dag", "Första april", "CS2-jubileum", "Black Friday och Cyber Monday", "Visa högtidsdatum", "Datum: {range}.", "Valt manuellt. Automatiska datum: {range}."],
+      "th": ["เทศกาลและบรรยากาศ", "ธีม", "อัตโนมัติ (ตามวันที่)", "ปิด (สีส้ม CS2)", "แอนิเมชันเทศกาล", "ของตกแต่งเทศกาล", "ความเข้มของเอฟเฟกต์", "รีเซ็ตรูปลักษณ์เทศกาล", "กำลังแสดง: {name}", "ไม่มีธีมเทศกาลที่เปิดใช้ ใช้สีมาตรฐานของ CS2", "ถัดไป: {name}, {date}", "ระบบขอให้ลดการเคลื่อนไหว ของตกแต่งจึงอยู่นิ่ง", "รูปลักษณ์เทศกาลจะถูกรีเซ็ตด้วย", "คริสต์มาสและปีใหม่", "ตรุษจีน", "วันเซนต์แพทริก", "ฮาโลวีน", "วันวาเลนไทน์", "วันเมษาหน้าโง่", "วันครบรอบ CS2", "แบล็กฟรายเดย์และไซเบอร์มันเดย์", "แสดงวันที่ของเทศกาล", "วันที่: {range}", "เลือกด้วยตนเอง ช่วงวันที่อัตโนมัติ: {range}"],
+      "tr": ["Bayram ve ruh hâli", "Tema", "Otomatik (tarihe göre)", "Kapalı (CS2 turuncusu)", "Özel gün animasyonları", "Özel gün süslemeleri", "Efekt yoğunluğu", "Özel gün görünümünü sıfırla", "Şu an: {name}.", "Etkin özel gün teması yok. Standart CS2 renkleri.", "Sıradaki: {name}, {date}.", "Sisteminiz daha az hareket istiyor, bu yüzden süslemeler sabit kalır.", "Özel gün görünümü de sıfırlanır.", "Noel ve Yılbaşı", "Ay Yeni Yılı", "Aziz Patrick Günü", "Cadılar Bayramı", "Sevgililer Günü", "1 Nisan", "CS2 yıl dönümü", "Black Friday ve Cyber Monday", "Özel gün tarihlerini göster", "Tarihler: {range}.", "Elle seçildi. Otomatik tarihler: {range}."],
+      "uk": ["Свята та настрій", "Тема", "Автоматично (за датою)", "Вимкнено (помаранчевий CS2)", "Святкові анімації", "Святковий декор", "Інтенсивність ефектів", "Скинути святкове оформлення", "Зараз: {name}.", "Святкова тема не активна. Стандартні кольори CS2.", "Далі: {name}, {date}.", "У системі ввімкнено зменшення руху, тому декор нерухомий.", "Святкове оформлення теж скидається.", "Різдво та Новий рік", "Місячний Новий рік", "День святого Патрика", "Гелловін", "День святого Валентина", "День сміху", "Річниця CS2", "Чорна п’ятниця та кіберпонеділок", "Показувати дати свят", "Дати: {range}.", "Вибрано вручну. Дати автоввімкнення: {range}."],
+      "vi": ["Lễ hội & tâm trạng", "Chủ đề", "Tự động (theo ngày)", "Tắt (cam CS2)", "Hiệu ứng động lễ hội", "Trang trí lễ hội", "Cường độ hiệu ứng", "Đặt lại giao diện lễ hội", "Đang hiển thị: {name}.", "Không có chủ đề lễ hội nào. Màu CS2 tiêu chuẩn.", "Tiếp theo: {name}, {date}.", "Hệ thống yêu cầu giảm chuyển động nên trang trí đứng yên.", "Giao diện lễ hội cũng được đặt lại.", "Giáng sinh & Năm mới", "Tết Âm lịch", "Ngày Thánh Patrick", "Halloween", "Lễ Tình nhân", "Cá tháng Tư", "Kỷ niệm CS2", "Black Friday & Cyber Monday", "Hiện ngày lễ hội", "Thời gian: {range}.", "Đã chọn thủ công. Thời gian tự động: {range}."],
+    };
+    HOLIDAY_KEYS.forEach((key, position) => {
+      SETTINGS_TEXT_ROWS[key] = LOCALE_INDEX.map((locale) => HOLIDAY_TRANSLATIONS[locale]?.[position] || HOLIDAY_TRANSLATIONS.en[position]);
+    });
   })();
 
   // ---------------------------------------------------------------------------
@@ -2090,7 +2618,7 @@
     const preview = (name, pseudo = "") => `.ds-anim-dot[data-anim="${name}"]${pseudo}`;
     const both = (name, pseudo = "") => `${live(name, pseudo)}, ${preview(name, pseudo)}`;
     const dur = (seconds) => `calc(${seconds}s / var(--ds-speed, 1))`;
-    const accent = "var(--ss-accent, #f2a33a)";
+    const accent = "var(--ss-accent, var(--ds-accent,#f2a33a))";
     const style = document.createElement("style");
     style.id = "demoscope-anim-style";
     style.textContent = `
@@ -2102,7 +2630,7 @@
         height: 10px;
         border-radius: 50%;
         background: ${accent};
-        box-shadow: 0 0 0 4px rgba(242, 163, 58, 0.11), 0 0 14px rgba(242, 163, 58, 0.35);
+        box-shadow: 0 0 0 4px rgba(var(--ds-accent-rgb,242,163,58), 0.11), 0 0 14px rgba(var(--ds-accent-rgb,242,163,58), 0.35);
       }
       html[data-ds-anim]:not([data-ds-anim="off"]) #vacnet-clip-history .vacnet-review-dot { position: relative; }
       ${ANIM_STYLES.map((name) => `${both(name, "::before")}, ${both(name, "::after")}`).join(",\n")} {
@@ -2119,8 +2647,8 @@
 
       ${both("breathe")} { animation: ds-breathe ${dur(2.8)} ease-in-out infinite; }
       @keyframes ds-breathe {
-        0%, 100% { transform: scale(0.88); opacity: 0.75; box-shadow: 0 0 0 3px rgba(242, 163, 58, 0.08), 0 0 8px rgba(242, 163, 58, 0.25); }
-        50% { transform: scale(1.12); opacity: 1; box-shadow: 0 0 0 6px rgba(242, 163, 58, 0.16), 0 0 20px rgba(242, 163, 58, 0.6); }
+        0%, 100% { transform: scale(0.88); opacity: 0.75; box-shadow: 0 0 0 3px rgba(var(--ds-accent-rgb,242,163,58), 0.08), 0 0 8px rgba(var(--ds-accent-rgb,242,163,58), 0.25); }
+        50% { transform: scale(1.12); opacity: 1; box-shadow: 0 0 0 6px rgba(var(--ds-accent-rgb,242,163,58), 0.16), 0 0 20px rgba(var(--ds-accent-rgb,242,163,58), 0.6); }
       }
 
       ${both("ripple", "::before")}, ${both("ripple", "::after")} { border: 1.5px solid ${accent}; animation: ds-ripple ${dur(2.4)} cubic-bezier(0.2, 0.6, 0.3, 1) infinite; }
@@ -2132,7 +2660,7 @@
       ${both("heartbeat", "::after")} { border: 1.5px solid ${accent}; animation: ds-heartbeat-ring ${dur(1.5)} ease-out infinite; }
       @keyframes ds-heartbeat-ring { 0% { transform: scale(1); opacity: 0; } 10% { opacity: 0.7; } 45%, 100% { transform: scale(2.7); opacity: 0; } }
 
-      ${both("orbit", "::before")} { inset: -6px; opacity: 1; border: 1px dashed rgba(242, 163, 58, 0.28); }
+      ${both("orbit", "::before")} { inset: -6px; opacity: 1; border: 1px dashed rgba(var(--ds-accent-rgb,242,163,58), 0.28); }
       ${both("orbit", "::after")} { inset: -6px; opacity: 1; background: radial-gradient(circle at 50% 0, ${accent} 0 1.7px, transparent 2.2px); animation: ds-orbit ${dur(1.8)} linear infinite; }
       @keyframes ds-orbit { to { transform: rotate(360deg); } }
 
@@ -2877,9 +3405,9 @@
       .ds-nd h4 { margin: 18px 0 8px; color: #9aa8bb; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
       .ds-nd-chips { display: flex; flex-wrap: wrap; gap: 7px; }
       .ds-nd-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid rgba(226,235,246,.14); border-radius: 999px; background: #0e131b; color: #c4cedb; font: 650 .78rem system-ui, sans-serif; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
-      .ds-nd-chip:hover { border-color: rgba(242,163,58,.5); color: #ffb654; }
-      .ds-nd-chip.is-selected { border-color: #f2a33a; background: rgba(242,163,58,.12); color: #ffb654; }
-      .ds-nd-chip.is-based { border-style: dashed; border-color: rgba(242,163,58,.6); color: #ffb654; }
+      .ds-nd-chip:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.5); color: var(--ds-accent-hi,#ffb654); }
+      .ds-nd-chip.is-selected { border-color: var(--ds-accent,#f2a33a); background: rgba(var(--ds-accent-rgb,242,163,58),.12); color: var(--ds-accent-hi,#ffb654); }
+      .ds-nd-chip.is-based { border-style: dashed; border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); color: var(--ds-accent-hi,#ffb654); }
       .ds-nd-chip .ds-nd-x { font-size: 1rem; line-height: 1; opacity: .7; }
       .ds-nd-profile-row, .ds-nd-inputrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 12px; }
       .ds-nd-field { display: grid; gap: 5px; color: #9aa8bb; font-size: .74rem; font-weight: 650; }
@@ -2887,37 +3415,37 @@
       .ds-nd-text, .ds-nd-select { box-sizing: border-box; width: 100%; min-height: 39px; padding: 0 11px; border: 1px solid rgba(226,235,246,.16); border-radius: 9px; background: #0e131b; color: #e8edf5; font: 500 .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
       .ds-nd-select { font-family: system-ui, sans-serif; cursor: pointer; }
       .ds-nd-profile-row .ds-nd-text { flex: 1 1 160px; width: auto; font-family: system-ui, sans-serif; }
-      .ds-nd-text:focus-visible, .ds-nd-select:focus-visible { outline: 2px solid #ffb654; outline-offset: 2px; }
+      .ds-nd-text:focus-visible, .ds-nd-select:focus-visible { outline: 2px solid var(--ds-accent-hi,#ffb654); outline-offset: 2px; }
       .ds-nd button:disabled, .ds-nd input:disabled { opacity: .45; cursor: not-allowed; }
       .ds-nd-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 9px; }
       .ds-nd-mode { display: grid; gap: 5px; padding: 10px; text-align: left; border: 1px solid rgba(226,235,246,.12); border-radius: 12px; background: #0e131b; color: #e8edf5; font: inherit; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
-      .ds-nd-mode:hover { border-color: rgba(242,163,58,.5); transform: translateY(-1px); }
-      .ds-nd-mode.is-selected { border-color: #f2a33a; background: rgba(242,163,58,.07); box-shadow: 0 0 0 1px rgba(242,163,58,.35); }
+      .ds-nd-mode:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.5); transform: translateY(-1px); }
+      .ds-nd-mode.is-selected { border-color: var(--ds-accent,#f2a33a); background: rgba(var(--ds-accent-rgb,242,163,58),.07); box-shadow: 0 0 0 1px rgba(var(--ds-accent-rgb,242,163,58),.35); }
       .ds-nd-mode-name { font-weight: 700; font-size: .84rem; }
-      .ds-nd-mode-ex { color: #ffb654; font: 600 .82rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+      .ds-nd-mode-ex { color: var(--ds-accent-hi,#ffb654); font: 600 .82rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
       .ds-nd-desc { margin: 10px 0 0; }
-      .ds-nd-preview { border-color: rgba(242,163,58,.32) !important; background: linear-gradient(180deg, rgba(242,163,58,.06), rgba(10,14,20,0) 140px), #0a0e14 !important; }
+      .ds-nd-preview { border-color: rgba(var(--ds-accent-rgb,242,163,58),.32) !important; background: linear-gradient(180deg, rgba(var(--ds-accent-rgb,242,163,58),.06), rgba(10,14,20,0) 140px), #0a0e14 !important; }
       .ds-nd-big { margin: 14px 0 4px; padding: 14px 16px; border-radius: 12px; background: #06090e; border: 1px solid rgba(226,235,246,.1); color: #fff; font: 700 clamp(1.3rem, 4.2vw, 2rem)/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all; }
       .ds-nd-big.is-pop { animation: ds-nd-pop 190ms ease-out; }
       @keyframes ds-nd-pop { from { opacity: .35; transform: translateY(5px); } to { opacity: 1; transform: none; } }
       .ds-nd-exact { margin: 4px 0 0; color: #8795a8; font-size: .76rem; }
       .ds-nd-exact code { color: #c4cedb; font: 500 .76rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-all; }
       .ds-nd-notices { display: grid; gap: 6px; margin-top: 8px; }
-      .ds-nd-notice { margin: 0; padding: 8px 10px; border-left: 3px solid #f2a33a; border-radius: 4px; background: rgba(242,163,58,.08); color: #d7c4a3; font-size: .76rem; line-height: 1.4; }
+      .ds-nd-notice { margin: 0; padding: 8px 10px; border-left: 3px solid var(--ds-accent,#f2a33a); border-radius: 4px; background: rgba(var(--ds-accent-rgb,242,163,58),.08); color: #d7c4a3; font-size: .76rem; line-height: 1.4; }
       .ds-nd-invalid { margin: 7px 0 0; color: #ff9b8f; font-size: .76rem; }
       .ds-nd-table { display: grid; gap: 1px; border: 1px solid rgba(226,235,246,.08); border-radius: 10px; overflow: hidden; background: rgba(226,235,246,.06); }
       .ds-nd-row { display: grid; grid-template-columns: minmax(70px, 34%) 1fr; gap: 10px; padding: 7px 10px; background: #0b1017; font-size: .8rem; align-items: baseline; }
       .ds-nd-rl { color: #8795a8; overflow-wrap: anywhere; }
       .ds-nd-rv { color: #e8edf5; font: 600 .8rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; word-break: break-word; }
-      .ds-nd-rv .ds-nd-info { margin-left: 6px; color: #f2a33a; cursor: help; }
+      .ds-nd-rv .ds-nd-info { margin-left: 6px; color: var(--ds-accent,#f2a33a); cursor: help; }
       .ds-nd-addrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
       .ds-nd-addrow .ds-nd-select { width: auto; min-width: 190px; }
-      .ds-nd-giants { margin-top: 16px; padding: 12px 14px; border: 1px dashed rgba(242,163,58,.45); border-radius: 12px; background: rgba(242,163,58,.04); }
+      .ds-nd-giants { margin-top: 16px; padding: 12px 14px; border: 1px dashed rgba(var(--ds-accent-rgb,242,163,58),.45); border-radius: 12px; background: rgba(var(--ds-accent-rgb,242,163,58),.04); }
       .ds-nd-giants p { margin: 0 0 8px; }
       .ds-nd-giant { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(226,235,246,.07); align-items: baseline; }
-      .ds-nd-giant b { color: #ffb654; font-size: .82rem; }
+      .ds-nd-giant b { color: var(--ds-accent-hi,#ffb654); font-size: .82rem; }
       .ds-nd-giant code { color: #e8edf5; font: 500 .78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-      .ds-nd-adv-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; border: 0; background: transparent; color: #f2a33a; font: 800 .77rem system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
+      .ds-nd-adv-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 0; border: 0; background: transparent; color: var(--ds-accent,#f2a33a); font: 800 .77rem system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
       .ds-nd-chev { width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 200ms ease; }
       .ds-nd-adv-toggle[aria-expanded="true"] .ds-nd-chev { transform: rotate(225deg); }
       .ds-nd-adv { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms ease; }
@@ -3469,8 +3997,8 @@
       /* ---- Settings button: in the page header, only where F2 is unlikely ---- */
       button.ds-settings-btn { display: none; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box; width: 38px; height: 38px; min-height: 0; margin: 0 0 0 8px; padding: 0; border: 1px solid rgba(226,235,246,.2); border-radius: 10px; background: #141b25; color: #dbe3ed; cursor: pointer; -webkit-tap-highlight-color: transparent; vertical-align: middle; }
       button.ds-settings-btn svg { width: 21px; height: 21px; pointer-events: none; }
-      button.ds-settings-btn:hover { border-color: rgba(242,163,58,.6); color: #ffb654; }
-      button.ds-settings-btn:focus-visible { outline: 2px solid #ffb654; outline-offset: 2px; }
+      button.ds-settings-btn:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); color: var(--ds-accent-hi,#ffb654); }
+      button.ds-settings-btn:focus-visible { outline: 2px solid var(--ds-accent-hi,#ffb654); outline-offset: 2px; }
       button.ds-settings-btn:active { transform: scale(.94); }
       @media (pointer: coarse), (max-width: 900px) { button.ds-settings-btn { display: inline-flex; } }
       .ds-has-gear > :is(.right, p) { margin-left: auto; }
@@ -3588,12 +4116,12 @@
       }
 
       /* ---- Speed-up button (replaces holding Shift) ---- */
-      .vacnet-touch-boost { display: none; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1px solid rgba(242,163,58,.5); border-radius: 10px; background: rgba(242,163,58,.12); color: #ffb654; font: 700 .85rem var(--ss-font, system-ui, sans-serif); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-      .vacnet-touch-boost.is-active { background: #f2a33a; color: #1a1206; }
+      .vacnet-touch-boost { display: none; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 16px; border: 1px solid rgba(var(--ds-accent-rgb,242,163,58),.5); border-radius: 10px; background: rgba(var(--ds-accent-rgb,242,163,58),.12); color: var(--ds-accent-hi,#ffb654); font: 700 .85rem var(--ss-font, system-ui, sans-serif); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      .vacnet-touch-boost.is-active { background: var(--ds-accent,#f2a33a); color: #1a1206; }
       @media (pointer: coarse) { .vacnet-touch-boost { display: inline-flex; } }
 
       /* ---- Tap on a formatted counter shows the exact value (touch has no hover) ---- */
-      .ds-numtip { position: fixed; z-index: 2147483644; max-width: min(320px, calc(100vw - 24px)); padding: 7px 11px; border: 1px solid rgba(242,163,58,.5); border-radius: 9px; background: #10161f; color: #fff; font: 700 .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 12px 30px rgba(0,0,0,.45); pointer-events: none; overflow-wrap: anywhere; }
+      .ds-numtip { position: fixed; z-index: 2147483644; max-width: min(320px, calc(100vw - 24px)); padding: 7px 11px; border: 1px solid rgba(var(--ds-accent-rgb,242,163,58),.5); border-radius: 9px; background: #10161f; color: #fff; font: 700 .85rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; box-shadow: 0 12px 30px rgba(0,0,0,.45); pointer-events: none; overflow-wrap: anywhere; }
     `;
     (document.head || document.documentElement).append(style);
   }
@@ -3670,29 +4198,29 @@
       .ds-dialog::backdrop { background: rgba(2,4,8,.72); backdrop-filter: blur(8px); }
       .ds-dialog .demoscope-settings-shell { padding: clamp(18px, 4vw, 28px); }
       .ds-dialog .demoscope-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
-      .ds-dialog .demoscope-settings-kicker { margin: 0 0 3px; color: #f2a33a; font-size: .68rem; font-weight: 800; letter-spacing: .15em; }
+      .ds-dialog .demoscope-settings-kicker { margin: 0 0 3px; color: var(--ds-accent,#f2a33a); font-size: .68rem; font-weight: 800; letter-spacing: .15em; }
       .ds-dialog .demoscope-settings-head h2 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
       .ds-dialog .demoscope-settings-close { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(226,235,246,.15); border-radius: 10px; background: #141b25; color: #d7e0ec; font-size: 1.25rem; cursor: pointer; }
       .ds-dialog .demoscope-settings-close::before { content: "×"; }
-      .ds-dialog .demoscope-settings-close:hover, .ds-dialog .demoscope-settings-secondary:hover { border-color: rgba(242,163,58,.6); color: #ffb654; }
+      .ds-dialog .demoscope-settings-close:hover, .ds-dialog .demoscope-settings-secondary:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); color: var(--ds-accent-hi,#ffb654); }
       .ds-dialog .demoscope-settings-section { margin-top: 12px; padding: 16px; border: 1px solid rgba(226,235,246,.1); border-radius: 12px; background: #0a0e14; }
-      .ds-dialog .demoscope-settings-section h3 { margin: 0 0 8px; color: #f2a33a; font-size: .77rem; letter-spacing: .09em; text-transform: uppercase; }
+      .ds-dialog .demoscope-settings-section h3 { margin: 0 0 8px; color: var(--ds-accent,#f2a33a); font-size: .77rem; letter-spacing: .09em; text-transform: uppercase; }
       .ds-dialog .demoscope-settings-toggle { display: flex; align-items: center; gap: 10px; color: #c4cedb; }
-      .ds-dialog .demoscope-settings-toggle input { width: 17px; height: 17px; accent-color: #f2a33a; }
+      .ds-dialog .demoscope-settings-toggle input { width: 17px; height: 17px; accent-color: var(--ds-accent,#f2a33a); }
       .ds-dialog .demoscope-settings-help { margin: 0 0 8px; color: #8795a8; font-size: .8rem; }
       .ds-dialog .demoscope-settings-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
       .ds-dialog .demoscope-settings-secondary { min-height: 39px; padding: 0 14px; border: 1px solid rgba(226,235,246,.16); border-radius: 9px; background: #17202b; color: #e8edf5; font: 650 .8rem system-ui, sans-serif; cursor: pointer; }
-      .ds-dialog :is(button, input):focus-visible { outline: 2px solid #ffb654; outline-offset: 3px; }
+      .ds-dialog :is(button, input):focus-visible { outline: 2px solid var(--ds-accent-hi,#ffb654); outline-offset: 3px; }
 
       .ds-seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid rgba(226,235,246,.12); border-radius: 10px; background: #0e131b; }
       .ds-seg button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #9aa8bb; font: 650 .76rem system-ui, sans-serif; cursor: pointer; }
-      .ds-seg button.is-selected { background: rgba(242,163,58,.16); color: #ffb654; }
+      .ds-seg button.is-selected { background: rgba(var(--ds-accent-rgb,242,163,58),.16); color: var(--ds-accent-hi,#ffb654); }
       .ds-an-speed { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: #c4cedb; }
       .ds-an-note { margin: 12px 0 0 !important; }
       .ds-an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
       .ds-an-card { display: grid; gap: 4px; padding: 10px; text-align: left; border: 1px solid rgba(226,235,246,.12); border-radius: 12px; background: #0e131b; color: #e8edf5; font: inherit; cursor: pointer; transition: border-color 140ms ease, background 140ms ease, transform 140ms ease; }
-      .ds-an-card:hover { border-color: rgba(242,163,58,.5); transform: translateY(-1px); }
-      .ds-an-card.is-selected { border-color: #f2a33a; background: rgba(242,163,58,.07); box-shadow: 0 0 0 1px rgba(242,163,58,.35); }
+      .ds-an-card:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.5); transform: translateY(-1px); }
+      .ds-an-card.is-selected { border-color: var(--ds-accent,#f2a33a); background: rgba(var(--ds-accent-rgb,242,163,58),.07); box-shadow: 0 0 0 1px rgba(var(--ds-accent-rgb,242,163,58),.35); }
       .ds-an-preview { display: flex; align-items: center; justify-content: center; gap: 10px; height: 64px; margin-bottom: 4px; border-radius: 9px; background: #0a0e14; overflow: hidden; color: #aab6c8; font: 750 .6875rem/1 system-ui, sans-serif; letter-spacing: .12em; }
       .ds-an-card.is-muted .ds-an-name::after { content: ""; }
       .ds-an-name { font-weight: 700; font-size: .86rem; }
@@ -3705,23 +4233,23 @@
       .ds-hk-desc { margin-top: 1px; color: #8795a8; font-size: .78rem; line-height: 1.4; }
       .ds-hk-controls { display: flex; align-items: center; gap: 7px; }
       .ds-hk-key { min-width: 84px; height: 36px; padding: 0 12px; border: 1px solid rgba(226,235,246,.2); border-radius: 9px; background: #18212d; color: #fff; font: 700 .85rem ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
-      .ds-hk-key:hover { border-color: rgba(242,163,58,.6); }
-      .ds-hk-row.is-changed .ds-hk-key { border-color: rgba(242,163,58,.55); background: rgba(242,163,58,.1); }
+      .ds-hk-key:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); }
+      .ds-hk-row.is-changed .ds-hk-key { border-color: rgba(var(--ds-accent-rgb,242,163,58),.55); background: rgba(var(--ds-accent-rgb,242,163,58),.1); }
       .ds-hk-row.is-unset .ds-hk-key { border-style: dashed; border-color: rgba(255,135,148,.5); color: #ff8794; font: 650 .78rem system-ui, sans-serif; background: transparent; }
-      .ds-hk-row.is-capturing .ds-hk-key { border-color: #f2a33a; color: #ffb654; font: 650 .78rem system-ui, sans-serif; animation: ds-hk-wait 1s ease-in-out infinite; }
-      @keyframes ds-hk-wait { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,163,58,.45); } 50% { box-shadow: 0 0 0 5px rgba(242,163,58,0); } }
+      .ds-hk-row.is-capturing .ds-hk-key { border-color: var(--ds-accent,#f2a33a); color: var(--ds-accent-hi,#ffb654); font: 650 .78rem system-ui, sans-serif; animation: ds-hk-wait 1s ease-in-out infinite; }
+      @keyframes ds-hk-wait { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--ds-accent-rgb,242,163,58),.45); } 50% { box-shadow: 0 0 0 5px rgba(var(--ds-accent-rgb,242,163,58),0); } }
       .ds-hk-reset { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid rgba(226,235,246,.16); border-radius: 9px; background: #17202b; color: #c4cedb; cursor: pointer; }
-      .ds-hk-reset:hover { border-color: rgba(242,163,58,.6); color: #ffb654; }
+      .ds-hk-reset:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); color: var(--ds-accent-hi,#ffb654); }
       .ds-hk-reset svg { width: 16px; height: 16px; }
-      .ds-hk-conflict { grid-column: 1 / -1; padding: 11px 13px; border: 1px solid rgba(242,163,58,.3); border-left: 3px solid #f2a33a; border-radius: 9px; background: rgba(242,163,58,.08); color: #ecd7b3; font-size: .8rem; line-height: 1.45; }
-      .ds-hk-conflict strong { display: block; margin-bottom: 3px; color: #ffc678; }
+      .ds-hk-conflict { grid-column: 1 / -1; padding: 11px 13px; border: 1px solid rgba(var(--ds-accent-rgb,242,163,58),.3); border-left: 3px solid var(--ds-accent,#f2a33a); border-radius: 9px; background: rgba(var(--ds-accent-rgb,242,163,58),.08); color: #ecd7b3; font-size: .8rem; line-height: 1.45; }
+      .ds-hk-conflict strong { display: block; margin-bottom: 3px; color: var(--ds-accent-hi,#ffc678); }
       .ds-hk-conflict p { margin: 0 0 6px; }
       .ds-hk-conflict .ds-hk-help { color: #b9a583; font-size: .75rem; }
       .ds-hk-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
       .ds-hk-conflict-actions button { min-height: 34px; padding: 0 13px; border: 1px solid rgba(226,235,246,.18); border-radius: 8px; background: #17202b; color: #f1f5fa; font: 650 .78rem system-ui, sans-serif; cursor: pointer; }
-      .ds-hk-conflict-actions button:first-child { border-color: rgba(242,163,58,.6); background: rgba(242,163,58,.18); color: #ffd7a1; }
+      .ds-hk-conflict-actions button:first-child { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); background: rgba(var(--ds-accent-rgb,242,163,58),.18); color: var(--ds-accent-hi,#ffd7a1); }
       .ds-hk-status { min-height: 1.4em; margin: 10px 2px 0; color: #9aa8bb; font-size: .8rem; }
-      .ds-hk-status.is-warn { color: #ffb654; }
+      .ds-hk-status.is-warn { color: var(--ds-accent-hi,#ffb654); }
       .ds-hk-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
       @media (max-width: 520px) { .ds-hk-row { grid-template-columns: 1fr; } .ds-hk-controls { justify-content: flex-start; } }
       @media (prefers-reduced-motion: reduce) { .ds-hk-row.is-capturing .ds-hk-key { animation: none; } }
@@ -4023,13 +4551,13 @@
       .ds-diag-section [role="status"] { margin: 10px 0 0 !important; }
       .ds-diag-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
       .ds-diag-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: start; gap: 12px; padding: 12px; border: 1px solid rgba(226,235,246,.1); border-radius: 12px; background: #0e131b; transition: border-color 200ms ease, box-shadow 200ms ease; }
-      .ds-diag-step.is-ready { border-color: rgba(242,163,58,.55); box-shadow: 0 0 0 3px rgba(242,163,58,.1); animation: ds-step-ready 1.1s ease-out 1; }
-      @keyframes ds-step-ready { from { box-shadow: 0 0 0 0 rgba(242,163,58,.55); } to { box-shadow: 0 0 0 3px rgba(242,163,58,.1); } }
-      .ds-step-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(242,163,58,.14); color: #ffb654; font: 800 .8rem system-ui, sans-serif; }
+      .ds-diag-step.is-ready { border-color: rgba(var(--ds-accent-rgb,242,163,58),.55); box-shadow: 0 0 0 3px rgba(var(--ds-accent-rgb,242,163,58),.1); animation: ds-step-ready 1.1s ease-out 1; }
+      @keyframes ds-step-ready { from { box-shadow: 0 0 0 0 rgba(var(--ds-accent-rgb,242,163,58),.55); } to { box-shadow: 0 0 0 3px rgba(var(--ds-accent-rgb,242,163,58),.1); } }
+      .ds-step-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(var(--ds-accent-rgb,242,163,58),.14); color: var(--ds-accent-hi,#ffb654); font: 800 .8rem system-ui, sans-serif; }
       .ds-step-body .demoscope-settings-help { margin: 8px 0 0 !important; }
       .ds-github-link { display: inline-flex; align-items: center; gap: 9px; min-height: 39px; padding: 0 14px; border: 1px solid rgba(226,235,246,.24); border-radius: 9px; background: #17202b; color: #f1f5fa; font: 650 .8rem system-ui, sans-serif; text-decoration: none; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
-      .ds-github-link:hover { border-color: rgba(242,163,58,.65); color: #ffb654; text-decoration: none; }
-      .ds-github-link:focus-visible { outline: 2px solid #ffb654; outline-offset: 3px; }
+      .ds-github-link:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.65); color: var(--ds-accent-hi,#ffb654); text-decoration: none; }
+      .ds-github-link:focus-visible { outline: 2px solid var(--ds-accent-hi,#ffb654); outline-offset: 3px; }
       .ds-github-link svg { width: 16px; height: 16px; flex: 0 0 auto; }
       .ds-github-link .ds-ext { width: 12px; height: 12px; opacity: .7; }
       .ds-diag-url { display: block; margin-top: 9px; font: 500 .74rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #7d8ba0; word-break: break-all; }
@@ -4179,7 +4707,7 @@
       title.textContent = settingText("resetSectionTitle");
       const note = document.createElement("p");
       note.className = "demoscope-settings-help";
-      note.textContent = settingText("resetSectionNote");
+      note.textContent = `${settingText("resetSectionNote")} ${settingText("holidayResetAlso")}`;
       const actions = document.createElement("div");
       actions.className = "demoscope-settings-actions";
       resetButton.className = "demoscope-settings-danger";
@@ -4210,6 +4738,7 @@
     dialog.querySelector("#demoscope-settings-change-key").textContent = settingText("settingsChangeKey");
     dialog.querySelector("#demoscope-settings-key-status").textContent = "";
     refreshSettingsSummaries();
+    HOLIDAY.syncUi(dialog);
     dialog.showModal();
     playUiSound("open");
     dialog.querySelector(".demoscope-settings-close").focus();
@@ -4302,7 +4831,7 @@
     if (!document.getElementById("demoscope-account-name-style")) {
       const style = document.createElement("style");
       style.id = "demoscope-account-name-style";
-      style.textContent = ".demoscope-account-name-hidden{display:none!important}.demoscope-account-name-toggle{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin:0 5px;padding:0;border:1px solid rgba(226,235,246,.16);border-radius:6px;background:#141b25;color:inherit;cursor:pointer}.demoscope-account-name-toggle:hover{color:#ffb654;border-color:rgba(242,163,58,.55)}.demoscope-account-name-toggle svg{width:14px;height:14px}";
+      style.textContent = ".demoscope-account-name-hidden{display:none!important}.demoscope-account-name-toggle{display:inline-grid;place-items:center;vertical-align:middle;width:24px;height:24px;margin:0 5px;padding:0;border:1px solid rgba(226,235,246,.16);border-radius:6px;background:#141b25;color:inherit;cursor:pointer}.demoscope-account-name-toggle:hover{color:var(--ds-accent-hi,#ffb654);border-color:rgba(var(--ds-accent-rgb,242,163,58),.55)}.demoscope-account-name-toggle svg{width:14px;height:14px}";
       (document.head || document.documentElement).append(style);
     }
 
@@ -4372,22 +4901,22 @@
       body.vacnet-welcome-page .demoscope-welcome-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
       body.vacnet-welcome-page .demoscope-welcome-identity { display:flex; align-items:center; gap:11px; min-width:0; }
       body.vacnet-welcome-page .demoscope-welcome-logo { display:block; width:min(213px,52vw); height:auto; }
-      body.vacnet-welcome-page .demoscope-welcome-brand { color:#f2a33a; font-size:.68rem; font-weight:800; letter-spacing:.12em; }
+      body.vacnet-welcome-page .demoscope-welcome-brand { color:var(--ds-accent,#f2a33a); font-size:.68rem; font-weight:800; letter-spacing:.12em; }
       body.vacnet-welcome-page .demoscope-welcome-language { position:relative; flex:0 0 auto; }
       body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-trigger { display:flex; align-items:center; gap:8px; min-height:38px; padding:0 10px; border:1px solid rgba(226,235,246,.16); border-radius:999px; background:#141b25; color:#e7edf5; font:600 .78rem system-ui,sans-serif; cursor:pointer; }
-      body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-trigger:hover,body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-trigger[aria-expanded="true"] { border-color:rgba(242,163,58,.55); color:#ffb654; }
+      body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-trigger:hover,body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-trigger[aria-expanded="true"] { border-color:rgba(var(--ds-accent-rgb,242,163,58),.55); color:var(--ds-accent-hi,#ffb654); }
       body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-flag { display:block !important; flex:0 0 20px !important; width:20px !important; height:14px !important; border-radius:2px; overflow:hidden; }
       body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-chevron { width:12px; height:12px; }
       body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-options { position:fixed; z-index:2147483646; max-height:55vh; overflow:auto; padding:5px; border:1px solid rgba(226,235,246,.18); border-radius:12px; background:#10151e; box-shadow:0 18px 48px #0009; }
       body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-option { display:flex; align-items:center; gap:10px; width:100%; min-height:36px; padding:6px 9px; border:0; border-radius:7px; background:transparent; color:#d6deea; text-align:left; font:500 .82rem system-ui,sans-serif; cursor:pointer; }
-      body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-option:hover,body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-option[aria-selected="true"] { background:#222d3b; color:#ffb654; }
+      body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-option:hover,body.vacnet-welcome-page .demoscope-welcome-language .vacnet-language-option[aria-selected="true"] { background:#222d3b; color:var(--ds-accent-hi,#ffb654); }
       body.vacnet-welcome-page .demoscope-welcome-heading { margin:0 0 14px !important; color:#f6f8fb !important; font-size:clamp(1.5rem,4vw,2rem) !important; line-height:1.2 !important; }
       body.vacnet-welcome-page .intro-text-p { margin:0 0 17px !important; color:#bac5d3 !important; font-size:clamp(.92rem,1.5vw,1rem) !important; line-height:1.65 !important; }
       body.vacnet-welcome-page .intro-text-p:first-child { margin-bottom:21px !important; padding-bottom:17px; border-bottom:1px solid rgba(226,235,246,.1); color:#f4f7fb !important; font-size:1.02rem !important; }
       body.vacnet-welcome-page .intro-text-p:last-of-type { margin-bottom:0 !important; }
       body.vacnet-welcome-page .intro-text-p b { color:#f4f7fb !important; }
       body.vacnet-welcome-page .intro-page-button { display:flex !important; width:min(720px,100%) !important; margin:16px auto 0 !important; }
-      body.vacnet-welcome-page .intro-page-button .SecondaryButton { display:flex !important; align-items:center !important; justify-content:center !important; width:100% !important; min-height:50px !important; padding:0 20px !important; box-sizing:border-box !important; border:1px solid rgba(242,163,58,.55) !important; border-radius:11px !important; background:linear-gradient(135deg,#ffb64d,#e8952e) !important; color:#171009 !important; font-weight:750 !important; text-decoration:none !important; box-shadow:0 8px 24px rgba(242,163,58,.16) !important; transition:filter .16s ease,transform .16s ease !important; }
+      body.vacnet-welcome-page .intro-page-button .SecondaryButton { display:flex !important; align-items:center !important; justify-content:center !important; width:100% !important; min-height:50px !important; padding:0 20px !important; box-sizing:border-box !important; border:1px solid rgba(var(--ds-accent-rgb,242,163,58),.55) !important; border-radius:11px !important; background:linear-gradient(135deg,var(--ds-accent-hi,#ffb64d),var(--ds-accent-lo,#e8952e)) !important; color:#171009 !important; font-weight:750 !important; text-decoration:none !important; box-shadow:0 8px 24px rgba(var(--ds-accent-rgb,242,163,58),.16) !important; transition:filter .16s ease,transform .16s ease !important; }
       body.vacnet-welcome-page .intro-page-button .SecondaryButton:hover { filter:brightness(1.08) !important; transform:translateY(-1px); }
       body.vacnet-welcome-page .intro-page-button .SecondaryButton:focus-visible { outline:2px solid #56b8ff !important; outline-offset:3px !important; }
       body.vacnet-welcome-page .intro-page-button .SecondaryButton { position:relative !important; }
@@ -4449,7 +4978,7 @@
     extra.textContent = `
       body.vacnet-logged-out-page .PageHeader > p { margin:0 !important; font-size:.8125rem !important; line-height:1.35 !important; }
       body.vacnet-logged-out-page .PageHeader > p a { color:#cfd8e3 !important; font-weight:500; text-decoration:underline; text-underline-offset:3px; border-radius:4px; }
-      body.vacnet-logged-out-page .PageHeader > p a:hover { color:#f2a33a !important; }
+      body.vacnet-logged-out-page .PageHeader > p a:hover { color:var(--ds-accent,#f2a33a) !important; }
       body.vacnet-logged-out-page .PageHeader > p a:focus-visible { outline:2px solid #56b8ff; outline-offset:3px; }
       body.vacnet-logged-out-page .intro-text-p:first-of-type { margin-bottom:12px !important; }
     `;
@@ -4667,17 +5196,17 @@
       .demoscope-invite-link { flex:1; min-width:0; margin:0; overflow:hidden; color:#e8edf5; font:500 .9rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap:anywhere; user-select:all; }
       .demoscope-invite-note { margin:9px 2px 0; color:#8290a2; font-size:.78rem; line-height:1.45; }
       .demoscope-invite-eye { flex:0 0 40px; width:40px; height:40px; display:grid; place-items:center; border:1px solid rgba(226,235,246,.14); border-radius:9px; background:#141b25; color:#c5cfdb; cursor:pointer; }
-      .demoscope-invite-eye:hover { color:#ffb654; border-color:rgba(242,163,58,.55); }
+      .demoscope-invite-eye:hover { color:var(--ds-accent-hi,#ffb654); border-color:rgba(var(--ds-accent-rgb,242,163,58),.55); }
       .demoscope-invite-tools { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:14px 0 26px; }
       .demoscope-invite-pref { display:flex; align-items:center; gap:9px; color:#a7b2c1; font-size:.85rem; cursor:pointer; }
-      .demoscope-invite-pref input { width:16px; height:16px; accent-color:#f2a33a; }
-      .demoscope-invite-copy,#copyinvitebutton { min-height:42px; padding:0 16px; border:1px solid rgba(242,163,58,.5); border-radius:10px; background:linear-gradient(135deg,#f2a33a,#d88721); color:#171009; font:700 .9rem system-ui,sans-serif; cursor:pointer; }
+      .demoscope-invite-pref input { width:16px; height:16px; accent-color:var(--ds-accent,#f2a33a); }
+      .demoscope-invite-copy,#copyinvitebutton { min-height:42px; padding:0 16px; border:1px solid rgba(var(--ds-accent-rgb,242,163,58),.5); border-radius:10px; background:linear-gradient(135deg,var(--ds-accent,#f2a33a),var(--ds-accent-lo,#d88721)); color:#171009; font:700 .9rem system-ui,sans-serif; cursor:pointer; }
       .demoscope-invite-copy:hover,#copyinvitebutton:hover { filter:brightness(1.08); }
       .demoscope-invite-rules { padding:18px; border:1px solid rgba(226,235,246,.1); border-radius:13px; background:rgba(7,10,15,.55); }
-      .demoscope-invite-rules h2 { margin:0 0 14px; color:#f2a33a; font-size:.82rem; letter-spacing:.1em; text-transform:uppercase; }
+      .demoscope-invite-rules h2 { margin:0 0 14px; color:var(--ds-accent,#f2a33a); font-size:.82rem; letter-spacing:.1em; text-transform:uppercase; }
       .demoscope-invite-rules ul { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
       .demoscope-invite-rules li { display:flex; gap:12px; align-items:flex-start; color:#c5cfdb; line-height:1.5; font-size:.92rem; }
-      .demoscope-invite-rules li::before { content:""; flex:0 0 7px; width:7px; height:7px; margin-top:.5em; border-radius:50%; background:#f2a33a; box-shadow:0 0 12px rgba(242,163,58,.5); }
+      .demoscope-invite-rules li::before { content:""; flex:0 0 7px; width:7px; height:7px; margin-top:.5em; border-radius:50%; background:var(--ds-accent,#f2a33a); box-shadow:0 0 12px rgba(var(--ds-accent-rgb,242,163,58),.5); }
       .demoscope-invite-bottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:14px; min-width:0; margin-top:20px; }
       .demoscope-invite-bottom .vacnet-language-picker { position:relative; flex:0 0 auto; min-width:0; }
       .demoscope-invite-bottom .vacnet-language-trigger { display:inline-flex; align-items:center; justify-content:flex-start; flex:0 0 auto; width:max-content; max-width:100%; white-space:nowrap; gap:8px; min-height:40px; padding:0 11px; border:1px solid rgba(226,235,246,.15); border-radius:999px; background:#141b25; color:#e7edf5; cursor:pointer; }
@@ -4686,9 +5215,9 @@
       .demoscope-invite-bottom .vacnet-language-flag { display:block !important; flex:0 0 20px !important; width:20px !important; height:14px !important; border-radius:2px; overflow:hidden; }
       .demoscope-invite-bottom .vacnet-language-options { position:fixed; z-index:2147483646; max-height:55vh; overflow:auto; padding:5px; border:1px solid rgba(226,235,246,.18); border-radius:12px; background:#10151e; box-shadow:0 18px 48px #0009; }
       .demoscope-invite-bottom .vacnet-language-option { display:flex; align-items:center; gap:10px; width:100%; min-height:36px; padding:6px 9px; border:0; border-radius:7px; background:transparent; color:#d6deea; text-align:left; cursor:pointer; }
-      .demoscope-invite-bottom .vacnet-language-option:hover,.demoscope-invite-bottom .vacnet-language-option[aria-selected="true"] { background:#222d3b; color:#ffb654; }
+      .demoscope-invite-bottom .vacnet-language-option:hover,.demoscope-invite-bottom .vacnet-language-option[aria-selected="true"] { background:#222d3b; color:var(--ds-accent-hi,#ffb654); }
       .demoscope-invite-bottom .SecondaryButton { display:inline-flex; align-items:center; justify-content:center; min-height:42px; padding:0 20px; border:1px solid rgba(226,235,246,.15); border-radius:10px; background:#18212d; color:#e7edf5 !important; text-decoration:none !important; font-weight:650; }
-      .demoscope-invite-bottom .SecondaryButton:hover { border-color:rgba(242,163,58,.5); }
+      .demoscope-invite-bottom .SecondaryButton:hover { border-color:rgba(var(--ds-accent-rgb,242,163,58),.5); }
       @media(max-width:520px) {
         .ds-an-speed { align-items:stretch; }
         .ds-an-speed-label { flex:0 0 100%; }
@@ -4818,8 +5347,8 @@
         .demoscope-invite-card { position: relative; }
         .demoscope-invite-card h1 { padding-right: 46px; }
         .demoscope-invite-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid rgba(226,235,246,.15); border-radius: 10px; background: #141b25; color: #d7e0ec; cursor: pointer; transition: border-color 140ms ease, color 140ms ease; }
-        .demoscope-invite-close:hover { border-color: rgba(242,163,58,.6); color: #ffb654; }
-        .demoscope-invite-close:focus-visible { outline: 2px solid #ffb654; outline-offset: 3px; }
+        .demoscope-invite-close:hover { border-color: rgba(var(--ds-accent-rgb,242,163,58),.6); color: var(--ds-accent-hi,#ffb654); }
+        .demoscope-invite-close:focus-visible { outline: 2px solid var(--ds-accent-hi,#ffb654); outline-offset: 3px; }
         .demoscope-invite-close svg { width: 16px; height: 16px; }
         .demoscope-invite-kbd { display: inline-block; margin-left: 0.5em; padding: 0.05em 0.35em; border: 1px solid rgba(226,235,246,.22); border-radius: 4px; background: rgba(0,0,0,.28); font: 600 0.72em/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; text-decoration: none; }
       `;
@@ -5432,8 +5961,8 @@
       --ss-text: #f4f7fb;
       --ss-text-secondary: #a7b2c1;
       --ss-text-tertiary: #687689;
-      --ss-accent: #f2a33a;
-      --ss-accent-hover: #ffb654;
+      --ss-accent: var(--ds-accent,#f2a33a);
+      --ss-accent-hover: var(--ds-accent-hi,#ffb654);
       --ss-accent-secondary: #56b8ff;
       --ss-warn: #f6c945;
       --ss-danger: #ff6577;
@@ -5456,8 +5985,8 @@
       color: var(--ss-text) !important;
       background-color: var(--ss-page) !important;
       background-image:
-        radial-gradient(circle at 82% -24%, rgba(242, 163, 58, 0.16), transparent 42%),
-        radial-gradient(circle at -12% 105%, rgba(86, 184, 255, 0.08), transparent 38%),
+        radial-gradient(circle at 82% -24%, rgba(var(--ds-accent-rgb,242,163,58),calc(0.16*var(--ds-k,1))), transparent 42%),
+        radial-gradient(circle at -12% 105%, rgba(var(--ds-glow2-rgb,86,184,255),calc(0.08*var(--ds-k,1))), transparent 38%),
         linear-gradient(90deg, var(--ss-page-edge), var(--ss-page) 14%, var(--ss-page) 86%, var(--ss-page-edge)) !important;
     }
 
@@ -5556,7 +6085,7 @@
       white-space: nowrap !important;
       text-align: center !important;
       text-decoration: none !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 7px 20px rgba(242, 163, 58, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 7px 20px rgba(var(--ds-accent-rgb,242,163,58), 0.1);
       transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
     }
 
@@ -5747,7 +6276,7 @@
       height: 5px;
       accent-color: var(--ss-accent);
       cursor: pointer;
-      filter: drop-shadow(0 0 5px rgba(242, 163, 58, 0.22));
+      filter: drop-shadow(0 0 5px rgba(var(--ds-accent-rgb,242,163,58), 0.22));
     }
 
     #vacnet-time {
@@ -6387,7 +6916,7 @@
 
     /* Key phrase of each question (orange) and the "not" of negative answers (blue). */
     .vacnet-enhanced .verdict-column .highlight-text {
-      color: var(--ss-accent) !important;
+      color: #f2a33a !important;
       font-weight: 650 !important;
     }
 
@@ -6429,7 +6958,7 @@
       padding: 14px;
       border-bottom: 1px solid var(--ss-border-subtle);
       background:
-        linear-gradient(135deg, rgba(242, 163, 58, 0.07), transparent 42%),
+        linear-gradient(135deg, rgba(var(--ds-accent-rgb,242,163,58), 0.07), transparent 42%),
         color-mix(in srgb, var(--ss-raised) 22%, var(--ss-default));
       border-radius: var(--ss-radius-lg) var(--ss-radius-lg) 0 0;
     }
@@ -6458,7 +6987,7 @@
       height: 7px;
       border-radius: 50%;
       background: var(--ss-accent);
-      box-shadow: 0 0 0 4px rgba(242, 163, 58, 0.11), 0 0 14px rgba(242, 163, 58, 0.35);
+      box-shadow: 0 0 0 4px rgba(var(--ds-accent-rgb,242,163,58), 0.11), 0 0 14px rgba(var(--ds-accent-rgb,242,163,58), 0.35);
     }
 
     #vacnet-clip-history .vacnet-review-badges {
@@ -6914,14 +7443,14 @@
       background: linear-gradient(135deg, var(--ss-accent-hover), var(--ss-accent)) !important;
       color: var(--ss-on-accent) !important;
       border: 1px solid color-mix(in srgb, var(--ss-accent-hover) 75%, white) !important;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 28px rgba(242, 163, 58, 0.18) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 28px rgba(var(--ds-accent-rgb,242,163,58), 0.18) !important;
       transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease !important;
     }
 
     .vacnet-enhanced .submitverdictbutton:hover {
       filter: brightness(1.06);
       transform: translateY(-1px);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 13px 32px rgba(242, 163, 58, 0.24) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 13px 32px rgba(var(--ds-accent-rgb,242,163,58), 0.24) !important;
     }
 
     .vacnet-enhanced .submitverdictbutton.vacnet-proceed-armed {
@@ -7031,7 +7560,7 @@
       width: 42px;
       height: 42px;
       border: 3px solid rgba(154, 189, 174, 0.18);
-      border-top-color: #f2a33a;
+      border-top-color: var(--ds-accent,#f2a33a);
       border-radius: 50%;
       animation: vacnet-submit-spin 0.75s linear infinite;
     }
@@ -7111,7 +7640,7 @@
     .demoscope-queue-notice-kicker { margin:0 0 10px; color:var(--ss-accent); font:800 .7rem/1.4 var(--ss-font); letter-spacing:.14em; text-transform:uppercase; }
     .demoscope-queue-notice h1 { margin:0 0 14px; color:var(--ss-text); font:750 clamp(1.45rem,3vw,2rem)/1.2 var(--ss-font); }
     .demoscope-queue-notice p { margin:0; color:var(--ss-text-secondary); font:450 1rem/1.7 var(--ss-font); }
-    .demoscope-queue-notice .demoscope-queue-limit { margin-top:18px; padding:15px 16px; border:1px solid rgba(242,163,58,.25); border-radius:11px; background:rgba(242,163,58,.07); color:var(--ss-text); }
+    .demoscope-queue-notice .demoscope-queue-limit { margin-top:18px; padding:15px 16px; border:1px solid rgba(var(--ds-accent-rgb,242,163,58),.25); border-radius:11px; background:rgba(var(--ds-accent-rgb,242,163,58),.07); color:var(--ss-text); }
     .demoscope-queue-notice .demoscope-queue-next { margin-top:16px; padding:15px 16px; border:1px solid var(--ss-border-subtle); border-radius:11px; background:rgba(9,12,18,.55); }
     @media(max-width:600px) { body.demoscope-empty-queue .PageContents { justify-content:flex-start !important; padding:22px 12px !important; } .demoscope-queue-notice { border-radius:14px; } .demoscope-queue-notice p { font-size:.94rem; } }
     .demoscope-custom-footer[hidden],.demoscope-custom-footer [hidden]{display:none!important}.demoscope-custom-footer { display:flex; flex-direction:column; align-items:center; gap:9px; width:100%; margin-top:auto; padding:15px 20px 12px; box-sizing:border-box; background:rgba(20,27,37,.94); color:var(--ss-text-tertiary); text-align:center; }
@@ -9345,6 +9874,7 @@
     captureOriginalSkeleton();
     safeStep("numberDisplay", ndInstall);
     safeStep("mobileUi", installMobileUi);
+    safeStep("holiday", HOLIDAY.mount);
     if (/^\/vacnet(?:\/intro)?\/?$/.test(location.pathname)) {
       safeStep("accountName", installAccountNameControl);
       safeStep("settingsUi", installSettingsUi);
